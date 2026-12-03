@@ -722,11 +722,6 @@ export const LandingPage: React.FC = () => {
                 <span className="text-rose-400 block sm:inline">Tu viaje, más fácil.</span>
               </h1>
 
-              <p className="text-sm sm:text-base text-slate-100 max-w-lg leading-relaxed drop-shadow">
-                Consulta rutas, paradas y tiempos de traslado en Hidalgo{' '}
-                <strong className="font-semibold text-white">sin rastreo GPS invasivo</strong>.
-              </p>
-
               <h2 className="sr-only">Descarga e instalación de BusTrack</h2>
 
               {/* Primary Install CTA + Interactive Mode Switch */}

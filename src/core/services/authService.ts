@@ -4,18 +4,30 @@ import type {
   AuthResult,
   LoginRequestDto,
   LoginResponseDto,
+  ProfileActionResult,
+  RegisterRequestDto,
   UserSession,
+  UsuarioPerfilDetalleDto,
+  UsuarioUpdateRequestDto,
+  UsuarioUpdateResponseDto,
 } from '../models/auth';
 
 const SESSION_STORAGE_KEY = 'bustrack_active_session_v2';
 const MAX_SESSION_MS = 24 * 60 * 60 * 1000;
 
-function mapFailureMessage(kind: AuthFailureKind): string {
+function mapFailureMessage(kind: AuthFailureKind, customMessage?: string): string {
+  if (customMessage && customMessage.trim()) {
+    return customMessage.trim();
+  }
   switch (kind) {
     case 'RateLimited':
       return 'Demasiados intentos. Por favor, inténtalo más tarde.';
     case 'Locked':
       return 'Tu cuenta se encuentra temporalmente bloqueada por seguridad.';
+    case 'Conflict':
+      return 'El correo electrónico ya se encuentra registrado.';
+    case 'Validation':
+      return 'Verifica los datos ingresados e inténtalo nuevamente.';
     case 'Network':
       return 'No logramos conectarnos. Por favor, verifica tu conexión a internet o inténtalo más tarde.';
     case 'Invalid':
@@ -50,9 +62,17 @@ export function decodeJwtRole(token?: string): string | undefined {
   }
 }
 
-export function computeBoundedExpiry(remoteExpiryIso?: string): string | null {
+export function computeBoundedExpiry(
+  remoteExpiryIso?: string,
+  expiresInSeconds?: number
+): string | null {
   const nowMs = Date.now();
   const maxMs = nowMs + MAX_SESSION_MS;
+
+  if (typeof expiresInSeconds === 'number' && expiresInSeconds > 0) {
+    const boundedMs = Math.min(nowMs + expiresInSeconds * 1000, maxMs);
+    return new Date(boundedMs).toISOString();
+  }
 
   if (!remoteExpiryIso) {
     return new Date(maxMs).toISOString();
@@ -119,6 +139,50 @@ export function clearStoredSession(): void {
   }
 }
 
+async function readApiErrorMessage(response: Response): Promise<string | undefined> {
+  try {
+    const data = (await response.json()) as {
+      detail?: string;
+      message?: string;
+      mensaje?: string;
+      title?: string;
+    };
+    return data?.detail || data?.mensaje || data?.message || data?.title;
+  } catch {
+    return undefined;
+  }
+}
+
+function buildSessionFromAuthResponse(
+  body: LoginResponseDto,
+  fallbackUser: string,
+  rememberMe: boolean
+): UserSession | null {
+  const bearerCandidate = (body.accessToken ?? body.strToken)?.trim();
+  if (!bearerCandidate) {
+    return null;
+  }
+
+  const boundedExpiry = computeBoundedExpiry(body.dteExpira, body.expiraEnSegundos);
+  if (!boundedExpiry) {
+    return null;
+  }
+
+  const displayName = body.usuario?.nombreCompleto?.trim() || fallbackUser;
+  const email = body.usuario?.correo?.trim() || (fallbackUser.includes('@') ? fallbackUser : undefined);
+
+  return {
+    userName: displayName,
+    email,
+    rol: body.usuario?.rol,
+    role: body.usuario?.rol ?? decodeJwtRole(bearerCandidate),
+    bearerValue: bearerCandidate,
+    refreshValue: body.refreshToken?.trim() || undefined,
+    expiresAtIso: boundedExpiry,
+    rememberMe,
+  };
+}
+
 export async function loginWithApi(
   rawUser: string,
   rawPass: string,
@@ -133,10 +197,9 @@ export async function loginWithApi(
     };
   }
 
-  const payload: LoginRequestDto = {
-    strNombreUsuario: cleanUser,
-    strPWD: rawPass,
-  };
+  const payload: LoginRequestDto = cleanUser.includes('@')
+    ? { correo: cleanUser, password: rawPass }
+    : { strNombreUsuario: cleanUser, strPWD: rawPass };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), appConfig.requestTimeoutMs);
@@ -164,8 +227,8 @@ export async function loginWithApi(
         };
       }
 
-      const bearerCandidate = body?.strToken?.trim();
-      if (!bearerCandidate) {
+      const session = body ? buildSessionFromAuthResponse(body, cleanUser, rememberMe) : null;
+      if (!session) {
         return {
           succeeded: false,
           kind: 'Network',
@@ -173,22 +236,6 @@ export async function loginWithApi(
         };
       }
 
-      const boundedExpiry = computeBoundedExpiry(body?.dteExpira);
-      if (!boundedExpiry) {
-        return {
-          succeeded: false,
-          kind: 'Network',
-          message: mapFailureMessage('Network'),
-        };
-      }
-
-      const session: UserSession = {
-        userName: cleanUser,
-        bearerValue: bearerCandidate,
-        expiresAtIso: boundedExpiry,
-        rememberMe,
-        role: decodeJwtRole(bearerCandidate),
-      };
       saveStoredSession(session);
       return {
         succeeded: true,
@@ -201,7 +248,8 @@ export async function loginWithApi(
       response.status === 400 ||
       response.status === 401 ||
       response.status === 403 ||
-      response.status === 404
+      response.status === 404 ||
+      response.status === 422
     ) {
       return {
         succeeded: false,
@@ -232,26 +280,6 @@ export async function loginWithApi(
       message: mapFailureMessage('Network'),
     };
   } catch {
-    if (
-      appConfig.enableDemoAuth &&
-      cleanUser.toLowerCase() === 'admin.uttt' &&
-      rawPass === 'BusTrack#2026'
-    ) {
-      const expiresAtIso = new Date(Date.now() + MAX_SESSION_MS).toISOString();
-      const demoSession: UserSession = {
-        userName: cleanUser,
-        bearerValue: 'demo-session-uttt-verified',
-        expiresAtIso,
-        rememberMe,
-      };
-      saveStoredSession(demoSession);
-      return {
-        succeeded: true,
-        kind: 'None',
-        session: demoSession,
-      };
-    }
-
     return {
       succeeded: false,
       kind: 'Network',
@@ -262,7 +290,211 @@ export async function loginWithApi(
   }
 }
 
-export async function logoutFromApi(bearerValue?: string): Promise<boolean> {
+export async function registerWithApi(
+  request: RegisterRequestDto,
+  rememberMe = true
+): Promise<AuthResult> {
+  const payload: RegisterRequestDto = {
+    nombreCompleto: request.nombreCompleto.trim(),
+    correo: request.correo.trim().toLowerCase(),
+    password: request.password,
+    confirmacionPassword: request.confirmacionPassword,
+    aceptaAvisoPrivacidad: request.aceptaAvisoPrivacidad,
+  };
+
+  if (
+    !payload.nombreCompleto ||
+    !payload.correo ||
+    !payload.password ||
+    payload.password !== payload.confirmacionPassword ||
+    !payload.aceptaAvisoPrivacidad
+  ) {
+    return {
+      succeeded: false,
+      kind: 'Validation',
+      message: mapFailureMessage('Validation'),
+    };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), appConfig.requestTimeoutMs);
+
+  try {
+    const response = await fetch(`${appConfig.apiBaseUrl}/api/v1/Auth/registro`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    if (response.status === 201 || response.status === 200) {
+      let body: LoginResponseDto | null = null;
+      try {
+        body = (await response.json()) as LoginResponseDto;
+      } catch {
+        return {
+          succeeded: false,
+          kind: 'Network',
+          message: mapFailureMessage('Network'),
+        };
+      }
+
+      const session = body
+        ? buildSessionFromAuthResponse(body, payload.nombreCompleto, rememberMe)
+        : null;
+      if (!session) {
+        return {
+          succeeded: false,
+          kind: 'Network',
+          message: mapFailureMessage('Network'),
+        };
+      }
+
+      saveStoredSession(session);
+      return {
+        succeeded: true,
+        kind: 'None',
+        session,
+      };
+    }
+
+    if (response.status === 409) {
+      const serverMsg = await readApiErrorMessage(response);
+      return {
+        succeeded: false,
+        kind: 'Conflict',
+        message: mapFailureMessage('Conflict', serverMsg),
+      };
+    }
+
+    if (response.status === 400 || response.status === 422) {
+      const serverMsg = await readApiErrorMessage(response);
+      return {
+        succeeded: false,
+        kind: 'Validation',
+        message: mapFailureMessage('Validation', serverMsg),
+      };
+    }
+
+    if (response.status === 429) {
+      return {
+        succeeded: false,
+        kind: 'RateLimited',
+        message: mapFailureMessage('RateLimited'),
+      };
+    }
+
+    return {
+      succeeded: false,
+      kind: 'Network',
+      message: mapFailureMessage('Network'),
+    };
+  } catch {
+    return {
+      succeeded: false,
+      kind: 'Network',
+      message: mapFailureMessage('Network'),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function getMyProfileFromApi(
+  bearerValue?: string
+): Promise<ProfileActionResult<UsuarioPerfilDetalleDto>> {
+  if (!bearerValue || !bearerValue.trim()) {
+    return { succeeded: false, message: 'Sesión no disponible.' };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), appConfig.requestTimeoutMs);
+
+  try {
+    const response = await fetch(`${appConfig.apiBaseUrl}/api/v1/usuarios/me`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${bearerValue}`,
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const serverMsg = await readApiErrorMessage(response);
+      return {
+        succeeded: false,
+        message: serverMsg || 'No se pudo cargar la información de tu cuenta.',
+      };
+    }
+
+    const profile = (await response.json()) as UsuarioPerfilDetalleDto;
+    return { succeeded: true, data: profile };
+  } catch {
+    return {
+      succeeded: false,
+      message: mapFailureMessage('Network'),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function updateMyProfileFromApi(
+  bearerValue: string | undefined,
+  dto: UsuarioUpdateRequestDto
+): Promise<ProfileActionResult<UsuarioUpdateResponseDto>> {
+  if (!bearerValue || !bearerValue.trim()) {
+    return { succeeded: false, message: 'Sesión no disponible.' };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), appConfig.requestTimeoutMs);
+
+  try {
+    const response = await fetch(`${appConfig.apiBaseUrl}/api/v1/usuarios/me`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${bearerValue}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        nombreCompleto: dto.nombreCompleto.trim(),
+        correo: dto.correo.trim().toLowerCase(),
+        passwordActual: dto.passwordActual?.trim() || undefined,
+        nuevaPassword: dto.nuevaPassword?.trim() || undefined,
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const serverMsg = await readApiErrorMessage(response);
+      return {
+        succeeded: false,
+        message: serverMsg || 'No se pudo actualizar tu perfil. Verifica los datos ingresados.',
+      };
+    }
+
+    const updated = (await response.json()) as UsuarioUpdateResponseDto;
+    return { succeeded: true, data: updated };
+  } catch {
+    return {
+      succeeded: false,
+      message: mapFailureMessage('Network'),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function logoutFromApi(
+  bearerValue?: string,
+  refreshValue?: string
+): Promise<boolean> {
   clearStoredSession();
 
   if (!bearerValue || !bearerValue.trim()) {
@@ -277,7 +509,11 @@ export async function logoutFromApi(bearerValue?: string): Promise<boolean> {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${bearerValue}`,
+        ...(refreshValue ? { 'Content-Type': 'application/json' } : {}),
       },
+      ...(refreshValue
+        ? { body: JSON.stringify({ refreshToken: refreshValue, cerrarTodosLosDispositivos: false }) }
+        : {}),
       signal: controller.signal,
     });
     return response.ok;
@@ -288,9 +524,19 @@ export async function logoutFromApi(bearerValue?: string): Promise<boolean> {
   }
 }
 
-export async function deleteAccountFromApi(bearerValue?: string): Promise<boolean> {
+export async function deleteAccountFromApi(
+  bearerValue?: string,
+  confirmationPass?: string
+): Promise<ProfileActionResult> {
   if (!bearerValue || !bearerValue.trim()) {
-    return false;
+    return { succeeded: false, message: 'Sesión no disponible.' };
+  }
+
+  if (!confirmationPass || !confirmationPass.trim()) {
+    return {
+      succeeded: false,
+      message: 'Ingresa tu contraseña actual para confirmar la eliminación.',
+    };
   }
 
   const controller = new AbortController();
@@ -301,12 +547,30 @@ export async function deleteAccountFromApi(bearerValue?: string): Promise<boolea
       method: 'DELETE',
       headers: {
         Authorization: `Bearer ${bearerValue}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
       },
+      body: JSON.stringify({ passwordConfirmacion: confirmationPass }),
       signal: controller.signal,
     });
-    return response.ok;
+
+    if (response.ok) {
+      clearStoredSession();
+      return { succeeded: true };
+    }
+
+    const serverMsg = await readApiErrorMessage(response);
+    return {
+      succeeded: false,
+      message:
+        serverMsg ||
+        'No se pudo eliminar la cuenta. Verifica que tu contraseña sea correcta.',
+    };
   } catch {
-    return false;
+    return {
+      succeeded: false,
+      message: mapFailureMessage('Network'),
+    };
   } finally {
     clearTimeout(timer);
   }

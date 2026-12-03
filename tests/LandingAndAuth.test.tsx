@@ -22,7 +22,7 @@ describe('BusTrack React Portal — Landing Urban Transit Pulse y Autenticación
 
     // Value propositions
     expect(screen.getByText(/Movilidad Inteligente en Hidalgo · UTTT/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Sin rastreo GPS invasivo/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Consulta rutas, paradas y tiempos de traslado en Hidalgo/i)).not.toBeInTheDocument();
 
     // Google Play disclaimer
     expect(
@@ -167,17 +167,25 @@ describe('BusTrack React Portal — Landing Urban Transit Pulse y Autenticación
     ).toBeInTheDocument();
   });
 
-  it('valida campos vacíos en el formulario de inicio de sesión', () => {
+  it('valida campos vacíos en el formulario de inicio de sesión, oculta demo y permite cambiar a crear cuenta', () => {
     render(
       <MemoryRouter initialEntries={['/login']}>
         <App />
       </MemoryRouter>
     );
 
+    expect(screen.queryByText(/Cargar Credenciales Demo Evaluador UTTT/i)).not.toBeInTheDocument();
+
     const submitBtn = screen.getByRole('button', { name: /Ingresar/i });
     fireEvent.click(submitBtn);
 
     expect(screen.getByText('El usuario es obligatorio.')).toBeInTheDocument();
     expect(screen.getByText('La contraseña es obligatoria.')).toBeInTheDocument();
+
+    const registerTab = screen.getByRole('tab', { name: /Crear cuenta/i });
+    fireEvent.click(registerTab);
+    expect(screen.getByRole('heading', { name: /Crear cuenta BusTrack/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Nombre completo/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Confirmar contraseña/i)).toBeInTheDocument();
   });
 });
