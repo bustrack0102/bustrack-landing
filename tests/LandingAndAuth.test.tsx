@@ -216,6 +216,9 @@ describe('BusTrack React Portal — Landing Urban Transit Pulse y Autenticación
     expect(emailInput).toBeDisabled();
     expect(deleteBtn).toBeDisabled();
     expect(screen.getByText(/Campos protegidos/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Cómo funciona/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Trayecto Vivo/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Descargar app/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Editar datos/i }));
     expect(nameInput).not.toBeDisabled();

@@ -36,6 +36,7 @@ const RouteAnalyticsTracker: React.FC = () => {
 export const AppRoutes: React.FC = () => {
   const location = useLocation();
   const isHome = location.pathname === '/';
+  const isAccountSession = location.pathname.startsWith('/panel');
   const isAdmin = location.pathname.startsWith('/admin');
 
   if (isAdmin) {
@@ -94,7 +95,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
-      {!isHome && <Footer />}
+      {!isHome && !isAccountSession && <Footer />}
     </div>
   );
 };
