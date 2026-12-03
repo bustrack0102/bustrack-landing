@@ -4,6 +4,8 @@ import {
   loadStoredSession,
   saveStoredSession,
   clearStoredSession,
+  loadRememberedLogin,
+  saveRememberedLogin,
   loginWithApi,
   registerWithApi,
   getMyProfileFromApi,
@@ -15,6 +17,9 @@ import {
 describe('AuthService — Contratos y Seguridad de Sesión', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
+    if (typeof window.localStorage?.clear === 'function') {
+      window.localStorage.clear();
+    }
     vi.restoreAllMocks();
   });
 
@@ -47,6 +52,26 @@ describe('AuthService — Contratos y Seguridad de Sesión', () => {
 
     clearStoredSession();
     expect(loadStoredSession()).toBeNull();
+  });
+
+  it('persiste la sesión y el usuario recordado en localStorage cuando Recordarme está activo', () => {
+    const futureIso = new Date(Date.now() + 3600 * 1000).toISOString();
+    saveStoredSession({
+      userName: 'Ana Torres',
+      email: 'ana@uttt.edu.mx',
+      bearerValue: 'jwt-remembered',
+      expiresAtIso: futureIso,
+      rememberMe: true,
+    });
+    saveRememberedLogin('ana@uttt.edu.mx', true);
+
+    window.sessionStorage.clear();
+    const restored = loadStoredSession();
+    expect(restored?.bearerValue).toBe('jwt-remembered');
+    expect(loadRememberedLogin()).toBe('ana@uttt.edu.mx');
+
+    saveRememberedLogin('ana@uttt.edu.mx', false);
+    expect(loadRememberedLogin()).toBe('');
   });
 
   it('procesa login exitoso 200 OK desde la API central', async () => {

@@ -12,6 +12,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useAuth } from '../core/context/AuthContext';
+import { loadRememberedLogin, saveRememberedLogin } from '../core/services/authService';
 import { resolvePostLoginTarget } from '../core/services/adminAccess';
 import { BusTrackLogo } from '../shared/components/BusTrackLogo';
 
@@ -26,11 +27,11 @@ export const LoginPage: React.FC = () => {
 
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [nombreCompleto, setNombreCompleto] = useState('');
-  const [usuario, setUsuario] = useState('');
+  const [usuario, setUsuario] = useState(() => loadRememberedLogin());
   const [claveInput, setClaveInput] = useState('');
   const [confirmClaveInput, setConfirmClaveInput] = useState('');
   const [aceptaPrivacidad, setAceptaPrivacidad] = useState(false);
-  const [recordarme, setRecordarme] = useState(false);
+  const [recordarme, setRecordarme] = useState(() => Boolean(loadRememberedLogin()));
   const [showClave, setShowClave] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -119,6 +120,9 @@ export const LoginPage: React.FC = () => {
 
     setSubmitting(true);
     try {
+      if (mode === 'login') {
+        saveRememberedLogin(trimmedUser, recordarme);
+      }
       const result =
         mode === 'register'
           ? await register(

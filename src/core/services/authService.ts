@@ -13,6 +13,7 @@ import type {
 } from '../models/auth';
 
 const SESSION_STORAGE_KEY = 'bustrack_active_session_v2';
+const REMEMBERED_USER_KEY = 'bustrack_remembered_login_v1';
 const MAX_SESSION_MS = 24 * 60 * 60 * 1000;
 
 function mapFailureMessage(kind: AuthFailureKind, customMessage?: string): string {
@@ -91,43 +92,68 @@ export function computeBoundedExpiry(
   return new Date(boundedMs).toISOString();
 }
 
+function parseStoredSession(raw: string | null): UserSession | null {
+  if (!raw) {
+    return null;
+  }
+  const parsed = JSON.parse(raw) as UserSession;
+  if (
+    !parsed ||
+    typeof parsed.userName !== 'string' ||
+    typeof parsed.bearerValue !== 'string' ||
+    typeof parsed.expiresAtIso !== 'string'
+  ) {
+    return null;
+  }
+
+  if (Date.parse(parsed.expiresAtIso) <= Date.now()) {
+    return null;
+  }
+
+  if (parsed.role !== undefined && typeof parsed.role !== 'string') {
+    delete parsed.role;
+  }
+
+  return parsed;
+}
+
 export function loadStoredSession(): UserSession | null {
   try {
-    const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
-    if (!raw) {
-      return null;
-    }
-    const parsed = JSON.parse(raw) as UserSession;
-    if (
-      !parsed ||
-      typeof parsed.userName !== 'string' ||
-      typeof parsed.bearerValue !== 'string' ||
-      typeof parsed.expiresAtIso !== 'string'
-    ) {
-      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
-      return null;
+    const fromSession = parseStoredSession(window.sessionStorage.getItem(SESSION_STORAGE_KEY));
+    if (fromSession) {
+      return fromSession;
     }
 
-    if (Date.parse(parsed.expiresAtIso) <= Date.now()) {
-      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
-      return null;
+    const fromLocal = parseStoredSession(window.localStorage?.getItem(SESSION_STORAGE_KEY) ?? null);
+    if (fromLocal) {
+      window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(fromLocal));
+      return fromLocal;
     }
 
-    if (parsed.role !== undefined && typeof parsed.role !== 'string') {
-      delete parsed.role;
-    }
-
-    return parsed;
+    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    window.localStorage?.removeItem?.(SESSION_STORAGE_KEY);
+    return null;
   } catch {
     return null;
   }
 }
 
 export function saveStoredSession(session: UserSession): void {
+  const serialized = JSON.stringify(session);
   try {
-    window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    window.sessionStorage.setItem(SESSION_STORAGE_KEY, serialized);
   } catch {
     // Fallback silent if sessionStorage is restricted
+  }
+
+  try {
+    if (session.rememberMe) {
+      window.localStorage?.setItem?.(SESSION_STORAGE_KEY, serialized);
+    } else {
+      window.localStorage?.removeItem?.(SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // Fallback silent if localStorage is restricted
   }
 }
 
@@ -136,6 +162,31 @@ export function clearStoredSession(): void {
     window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
   } catch {
     // Ignore storage cleanup error
+  }
+  try {
+    window.localStorage?.removeItem?.(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore storage cleanup error
+  }
+}
+
+export function loadRememberedLogin(): string {
+  try {
+    return (window.localStorage?.getItem?.(REMEMBERED_USER_KEY) ?? '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function saveRememberedLogin(loginValue: string, remember: boolean): void {
+  try {
+    if (remember && loginValue.trim()) {
+      window.localStorage?.setItem?.(REMEMBERED_USER_KEY, loginValue.trim());
+    } else {
+      window.localStorage?.removeItem?.(REMEMBERED_USER_KEY);
+    }
+  } catch {
+    // Ignore storage write error
   }
 }
 
