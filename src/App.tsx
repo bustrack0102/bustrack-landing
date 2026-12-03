@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { AuthProvider } from './core/context/AuthContext';
 import { trackPageView } from './core/analytics/gtag';
 import { Navbar } from './shared/components/Navbar';
 import { Footer } from './shared/components/Footer';
 import { RequireAuth } from './shared/components/RequireAuth';
+import { RequireAdmin } from './shared/components/RequireAdmin';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -12,6 +13,17 @@ import { PrivacyPage } from './pages/PrivacyPage';
 import { DataHandlingPage } from './pages/DataHandlingPage';
 import { DeniedPage } from './pages/DeniedPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { adminSections } from './pages/admin/adminSections';
+import { AdminLayout } from './pages/admin/AdminLayout';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { AdminSectionPage } from './pages/admin/AdminSectionPage';
+import { AdminUsuariosPage } from './pages/admin/AdminUsuariosPage';
+import { AdminServiceStatusPage } from './pages/admin/AdminServiceStatusPage';
+import { AdminNotFoundPage } from './pages/admin/AdminNotFoundPage';
+import {
+  AdminConnectedResourcePage,
+  isConnectedResourceKey,
+} from './pages/admin/AdminConnectedResourcePage';
 
 const RouteAnalyticsTracker: React.FC = () => {
   const location = useLocation();
@@ -24,6 +36,41 @@ const RouteAnalyticsTracker: React.FC = () => {
 export const AppRoutes: React.FC = () => {
   const location = useLocation();
   const isHome = location.pathname === '/';
+  const isAdmin = location.pathname.startsWith('/admin');
+
+  if (isAdmin) {
+    return (
+      <>
+        <RouteAnalyticsTracker />
+        <RequireAuth>
+          <RequireAdmin>
+            <Routes>
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<Navigate to="/admin/dashboard" replace />} />
+                <Route path="dashboard" element={<AdminDashboardPage />} />
+                {adminSections
+                  .filter((section) => section.kind !== 'dashboard')
+                  .map((section) => {
+                    const element =
+                      section.key === 'usuarios' ? (
+                        <AdminUsuariosPage />
+                      ) : section.key === 'estado-servicios' ? (
+                        <AdminServiceStatusPage />
+                      ) : isConnectedResourceKey(section.key) ? (
+                        <AdminConnectedResourcePage resourceKey={section.key} />
+                      ) : (
+                        <AdminSectionPage sectionKey={section.key} />
+                      );
+                    return <Route key={section.key} path={section.path} element={element} />;
+                  })}
+                <Route path="*" element={<AdminNotFoundPage />} />
+              </Route>
+            </Routes>
+          </RequireAdmin>
+        </RequireAuth>
+      </>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[#0c0e12] text-neutral-100">

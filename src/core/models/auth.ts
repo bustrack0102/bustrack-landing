@@ -20,6 +20,7 @@ export interface UserSession {
   bearerValue: string;
   expiresAtIso: string;
   rememberMe: boolean;
+  role?: string;
 }
 
 export interface AuthResult {

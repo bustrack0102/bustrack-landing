@@ -11,15 +11,11 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../core/context/AuthContext';
+import { resolvePostLoginTarget } from '../core/services/adminAccess';
 import { BusTrackLogo } from '../shared/components/BusTrackLogo';
 
-function isSafeLocalReturnUrl(url: string | null): url is string {
-  if (!url) return false;
-  return url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\');
-}
-
 export const LoginPage: React.FC = () => {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, session, login } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnUrlParam = searchParams.get('returnUrl');
@@ -37,10 +33,10 @@ export const LoginPage: React.FC = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
-      const target = isSafeLocalReturnUrl(returnUrlParam) ? returnUrlParam : '/panel';
+      const target = resolvePostLoginTarget(session, returnUrlParam);
       navigate(target, { replace: true });
     }
-  }, [isAuthenticated, navigate, returnUrlParam]);
+  }, [isAuthenticated, navigate, returnUrlParam, session]);
 
   const handleKeyEvent = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (typeof e.getModifierState === 'function') {
@@ -83,7 +79,7 @@ export const LoginPage: React.FC = () => {
     try {
       const result = await login(trimmedUser, claveInput, recordarme);
       if (result.succeeded) {
-        const target = isSafeLocalReturnUrl(returnUrlParam) ? returnUrlParam : '/panel';
+        const target = resolvePostLoginTarget(result.session, returnUrlParam);
         navigate(target, { replace: true });
       } else {
         setFormError(result.message || 'Credenciales no reconocidas.');

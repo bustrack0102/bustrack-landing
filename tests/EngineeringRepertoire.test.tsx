@@ -29,6 +29,7 @@ describe('BusTrack Landing — Repertorio de Ingeniería (10 Pilares)', () => {
 
   it('Golden Master & Compatibilidad: appConfig mantiene esquema y GA4 por defecto', () => {
     expect(Object.keys(appConfig).sort()).toEqual([
+      'adminUsernames',
       'apiBaseUrl',
       'enableDemoAuth',
       'gaMeasurementId',

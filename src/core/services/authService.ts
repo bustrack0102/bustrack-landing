@@ -24,6 +24,32 @@ function mapFailureMessage(kind: AuthFailureKind): string {
   }
 }
 
+export function decodeJwtRole(token?: string): string | undefined {
+  if (!token) {
+    return undefined;
+  }
+  const segments = token.split('.');
+  if (segments.length < 2 || !segments[1]) {
+    return undefined;
+  }
+
+  try {
+    const normalized = segments[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded)) as { role?: unknown };
+    const role = payload.role;
+    if (typeof role === 'string' && role.trim().length > 0) {
+      return role;
+    }
+    if (Array.isArray(role) && typeof role[0] === 'string') {
+      return role[0];
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function computeBoundedExpiry(remoteExpiryIso?: string): string | null {
   const nowMs = Date.now();
   const maxMs = nowMs + MAX_SESSION_MS;
@@ -65,6 +91,10 @@ export function loadStoredSession(): UserSession | null {
     if (Date.parse(parsed.expiresAtIso) <= Date.now()) {
       window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
       return null;
+    }
+
+    if (parsed.role !== undefined && typeof parsed.role !== 'string') {
+      delete parsed.role;
     }
 
     return parsed;
@@ -157,6 +187,7 @@ export async function loginWithApi(
         bearerValue: bearerCandidate,
         expiresAtIso: boundedExpiry,
         rememberMe,
+        role: decodeJwtRole(bearerCandidate),
       };
       saveStoredSession(session);
       return {
