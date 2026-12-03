@@ -188,4 +188,44 @@ describe('BusTrack React Portal — Landing Urban Transit Pulse y Autenticación
     expect(screen.getByLabelText(/Nombre completo/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Confirmar contraseña/i)).toBeInTheDocument();
   });
+
+  it('protege y bloquea por defecto los campos del perfil y la eliminación de cuenta en /panel', async () => {
+    const futureIso = new Date(Date.now() + 3600 * 1000).toISOString();
+    window.sessionStorage.setItem(
+      'bustrack_active_session_v2',
+      JSON.stringify({
+        userName: 'Usuario Protegido',
+        email: 'protegido@uttt.edu.mx',
+        bearerValue: 'jwt-valid-panel',
+        expiresAtIso: futureIso,
+        rememberMe: false,
+      })
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/panel']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const nameInput = screen.getByLabelText(/Nombre completo/i) as HTMLInputElement;
+    const emailInput = screen.getByLabelText(/Correo electrónico/i) as HTMLInputElement;
+    const deleteBtn = screen.getByRole('button', { name: /Eliminar mi cuenta/i });
+
+    expect(nameInput).toBeDisabled();
+    expect(emailInput).toBeDisabled();
+    expect(deleteBtn).toBeDisabled();
+    expect(screen.getByText(/Campos protegidos/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Editar datos/i }));
+    expect(nameInput).not.toBeDisabled();
+    expect(emailInput).not.toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Cancelar/i }));
+    expect(nameInput).toBeDisabled();
+    expect(emailInput).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Desbloquear eliminación/i }));
+    expect(deleteBtn).not.toBeDisabled();
+  });
 });

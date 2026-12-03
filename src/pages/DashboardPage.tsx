@@ -13,6 +13,8 @@ import {
   Save,
   Mail,
   User,
+  Pencil,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../core/context/AuthContext';
 import {
@@ -33,11 +35,14 @@ export const DashboardPage: React.FC = () => {
   const [correo, setCorreo] = useState(session?.email ?? '');
   const [currentSecret, setCurrentSecret] = useState('');
   const [newSecret, setNewSecret] = useState('');
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const [dangerUnlocked, setDangerUnlocked] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [confirmIrreversible, setConfirmIrreversible] = useState(false);
   const [deleteSecret, setDeleteSecret] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -108,6 +113,7 @@ export const DashboardPage: React.FC = () => {
         updateSessionIdentity(res.data.nombreCompleto, res.data.correo);
         setCurrentSecret('');
         setNewSecret('');
+        setIsEditingProfile(false);
         setSaveMessage('Tu perfil se actualizó correctamente.');
       } else {
         setSaveError(res.message || 'No pudimos actualizar tu perfil.');
@@ -119,8 +125,21 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
+  const handleCancelEdit = () => {
+    setNombreCompleto(profile?.nombreCompleto ?? session?.userName ?? '');
+    setCorreo(profile?.correo ?? session?.email ?? '');
+    setCurrentSecret('');
+    setNewSecret('');
+    setSaveError(null);
+    setIsEditingProfile(false);
+  };
+
   const handleDeleteAccount = async () => {
     setDeleteError(null);
+    if (!confirmIrreversible) {
+      setDeleteError('Confirma que entiendes que esta acción es permanente e irreversible.');
+      return;
+    }
     if (!deleteSecret.trim()) {
       setDeleteError('Ingresa tu contraseña actual para confirmar la eliminación.');
       return;
@@ -246,10 +265,38 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       <section className="mt-8 rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm">
-        <h2 className="text-base font-bold text-[#1b1c1c]">Administrar perfil</h2>
-        <p className="mt-1 text-xs text-neutral-600">
-          Actualiza tu nombre, correo electrónico o cambia tu contraseña desde aquí.
-        </p>
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-bold text-[#1b1c1c]">Administrar perfil</h2>
+              {!isEditingProfile && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-semibold text-neutral-600">
+                  <Lock className="h-3 w-3 text-[#cf1b1b]" aria-hidden="true" />
+                  Campos protegidos
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-neutral-600">
+              {isEditingProfile
+                ? 'Edita tus datos y guarda los cambios. Al finalizar volverán a bloquearse.'
+                : 'Tus datos están bloqueados para evitar cambios accidentales. Desbloquéalos solo si deseas editarlos.'}
+            </p>
+          </div>
+          {!isEditingProfile && (
+            <button
+              type="button"
+              onClick={() => {
+                setSaveMessage(null);
+                setSaveError(null);
+                setIsEditingProfile(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 py-2 text-xs font-bold text-[#1b1c1c] transition hover:border-[#cf1b1b] hover:text-[#cf1b1b]"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Editar datos</span>
+            </button>
+          )}
+        </div>
 
         {saveMessage && (
           <div
@@ -281,7 +328,13 @@ export const DashboardPage: React.FC = () => {
                 type="text"
                 value={nombreCompleto}
                 onChange={(e) => setNombreCompleto(e.target.value)}
-                className="w-full rounded-xl border border-neutral-300 bg-white py-2.5 pl-10 pr-4 text-sm text-[#1b1c1c] focus:border-[#cf1b1b] focus:outline-none focus:ring-2 focus:ring-[#cf1b1b]/20"
+                disabled={!isEditingProfile}
+                readOnly={!isEditingProfile}
+                className={`w-full rounded-xl border py-2.5 pl-10 pr-4 text-sm focus:outline-none ${
+                  isEditingProfile
+                    ? 'border-neutral-300 bg-white text-[#1b1c1c] focus:border-[#cf1b1b] focus:ring-2 focus:ring-[#cf1b1b]/20'
+                    : 'cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-600'
+                }`}
               />
             </div>
           </div>
@@ -297,55 +350,74 @@ export const DashboardPage: React.FC = () => {
                 type="email"
                 value={correo}
                 onChange={(e) => setCorreo(e.target.value)}
-                className="w-full rounded-xl border border-neutral-300 bg-white py-2.5 pl-10 pr-4 text-sm text-[#1b1c1c] focus:border-[#cf1b1b] focus:outline-none focus:ring-2 focus:ring-[#cf1b1b]/20"
+                disabled={!isEditingProfile}
+                readOnly={!isEditingProfile}
+                className={`w-full rounded-xl border py-2.5 pl-10 pr-4 text-sm focus:outline-none ${
+                  isEditingProfile
+                    ? 'border-neutral-300 bg-white text-[#1b1c1c] focus:border-[#cf1b1b] focus:ring-2 focus:ring-[#cf1b1b]/20'
+                    : 'cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-600'
+                }`}
               />
             </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="profile-current-password"
-              className="mb-1.5 block text-xs font-semibold text-[#1b1c1c]"
-            >
-              Contraseña actual (opcional para cambiar contraseña)
-            </label>
-            <input
-              id="profile-current-password"
-              type="password"
-              value={currentSecret}
-              onChange={(e) => setCurrentSecret(e.target.value)}
-              placeholder="Solo si deseas cambiarla"
-              className="w-full rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-sm text-[#1b1c1c] focus:border-[#cf1b1b] focus:outline-none focus:ring-2 focus:ring-[#cf1b1b]/20"
-            />
-          </div>
+          {isEditingProfile && (
+            <>
+              <div>
+                <label
+                  htmlFor="profile-current-password"
+                  className="mb-1.5 block text-xs font-semibold text-[#1b1c1c]"
+                >
+                  Contraseña actual (opcional para cambiar contraseña)
+                </label>
+                <input
+                  id="profile-current-password"
+                  type="password"
+                  value={currentSecret}
+                  onChange={(e) => setCurrentSecret(e.target.value)}
+                  placeholder="Solo si deseas cambiarla"
+                  className="w-full rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-sm text-[#1b1c1c] focus:border-[#cf1b1b] focus:outline-none focus:ring-2 focus:ring-[#cf1b1b]/20"
+                />
+              </div>
 
-          <div>
-            <label
-              htmlFor="profile-new-password"
-              className="mb-1.5 block text-xs font-semibold text-[#1b1c1c]"
-            >
-              Nueva contraseña (opcional)
-            </label>
-            <input
-              id="profile-new-password"
-              type="password"
-              value={newSecret}
-              onChange={(e) => setNewSecret(e.target.value)}
-              placeholder="Mínimo 8 caracteres"
-              className="w-full rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-sm text-[#1b1c1c] focus:border-[#cf1b1b] focus:outline-none focus:ring-2 focus:ring-[#cf1b1b]/20"
-            />
-          </div>
+              <div>
+                <label
+                  htmlFor="profile-new-password"
+                  className="mb-1.5 block text-xs font-semibold text-[#1b1c1c]"
+                >
+                  Nueva contraseña (opcional)
+                </label>
+                <input
+                  id="profile-new-password"
+                  type="password"
+                  value={newSecret}
+                  onChange={(e) => setNewSecret(e.target.value)}
+                  placeholder="Mínimo 8 caracteres"
+                  className="w-full rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-sm text-[#1b1c1c] focus:border-[#cf1b1b] focus:outline-none focus:ring-2 focus:ring-[#cf1b1b]/20"
+                />
+              </div>
 
-          <div className="md:col-span-2">
-            <button
-              type="submit"
-              disabled={savingProfile}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1b1c1c] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-neutral-800 disabled:opacity-60"
-            >
-              <Save className="h-4 w-4" aria-hidden="true" />
-              <span>{savingProfile ? 'Guardando...' : 'Guardar cambios'}</span>
-            </button>
-          </div>
+              <div className="flex flex-wrap gap-3 md:col-span-2">
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1b1c1c] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-neutral-800 disabled:opacity-60"
+                >
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                  <span>{savingProfile ? 'Guardando...' : 'Guardar cambios'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  disabled={savingProfile}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-xs font-bold text-[#1b1c1c] transition hover:bg-neutral-100 disabled:opacity-60"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  <span>Cancelar</span>
+                </button>
+              </div>
+            </>
+          )}
         </form>
       </section>
 
@@ -360,18 +432,36 @@ export const DashboardPage: React.FC = () => {
               Esta acción anonimiza tu perfil, revoca tus sesiones activas y elimina tus datos asociados. No se puede deshacer.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setDeleteError(null);
-              setDeleteSecret('');
-              setShowDeleteConfirm(true);
-            }}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#cf1b1b] px-4 py-2.5 text-xs font-bold text-[#cf1b1b] transition hover:bg-[#fff0e8]"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-            <span>Eliminar mi cuenta</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setDangerUnlocked((prev) => !prev);
+                setShowDeleteConfirm(false);
+                setConfirmIrreversible(false);
+                setDeleteSecret('');
+                setDeleteError(null);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-300 bg-neutral-50 px-3.5 py-2.5 text-xs font-bold text-neutral-700 transition hover:bg-neutral-100"
+            >
+              <Lock className="h-3.5 w-3.5 text-[#cf1b1b]" aria-hidden="true" />
+              <span>{dangerUnlocked ? 'Bloquear eliminación' : 'Desbloquear eliminación'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={!dangerUnlocked}
+              onClick={() => {
+                setDeleteError(null);
+                setConfirmIrreversible(false);
+                setDeleteSecret('');
+                setShowDeleteConfirm(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#cf1b1b] px-4 py-2.5 text-xs font-bold text-[#cf1b1b] transition hover:bg-[#fff0e8] disabled:cursor-not-allowed disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <span>Eliminar mi cuenta</span>
+            </button>
+          </div>
         </div>
 
         {showDeleteConfirm && (
@@ -387,6 +477,18 @@ export const DashboardPage: React.FC = () => {
             <p className="mt-2 text-xs leading-relaxed text-neutral-700">
               ¿Eliminar permanentemente la cuenta de <span className="font-bold">{displayName}</span> y todos sus datos? Esta acción es irreversible.
             </p>
+            <div className="mt-3 flex items-start gap-2">
+              <input
+                id="delete-confirm-irreversible"
+                type="checkbox"
+                checked={confirmIrreversible}
+                onChange={(e) => setConfirmIrreversible(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-rose-300 text-[#cf1b1b] focus:ring-[#cf1b1b]"
+              />
+              <label htmlFor="delete-confirm-irreversible" className="text-xs font-medium text-neutral-700">
+                Entiendo que esta acción es permanente e irreversible.
+              </label>
+            </div>
             <div className="mt-3 max-w-sm">
               <label
                 htmlFor="delete-account-password"
@@ -407,7 +509,7 @@ export const DashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleDeleteAccount}
-                disabled={deletingAccount}
+                disabled={deletingAccount || !confirmIrreversible || !deleteSecret.trim()}
                 className="inline-flex items-center justify-center rounded-xl bg-[#cf1b1b] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#900d0d] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {deletingAccount ? 'Eliminando...' : 'Sí, eliminar permanentemente'}
@@ -416,6 +518,7 @@ export const DashboardPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setShowDeleteConfirm(false);
+                  setConfirmIrreversible(false);
                   setDeleteSecret('');
                 }}
                 disabled={deletingAccount}
