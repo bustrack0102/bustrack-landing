@@ -69,3 +69,8 @@
   - Archivos: `src/core/services/adminAccess.ts`, `src/shared/components/{RequireAdmin,CoordinateMap,SvgBarChart}.tsx`, `src/pages/{LoginPage,admin/AdminResourcePage,admin/AdminDashboardPage,admin/adminResourceConfigs,admin/adminResourceTypes}.tsx`, `src/core/models/adminResources.ts`, `src/core/services/adminApi.ts`, `tests/AdminResourceModules.test.tsx`, `specs/20-landing-admin-ux-funcional/*`, `docs/contratos-integracion.md`.
   - No se modificó la API, la configuración de Azure, secretos ni la app móvil. No se ejecutó `npm run lint` porque el script no existe.
   - Evidencia local: `npm run typecheck`, `npm run build`, `npm test` (59/59 en 11 suites).
+- **2026-12-03 (Corrección de la puerta SDD en CI — specs 16-20):**
+  - Causa raíz: el commit `60336a3` agregó las specs 16-20 sin el bloque `## Aprobación` en `spec.md` ni la carpeta `checklists/`; `scripts/check_sdd.ps1` termina con exit 1 y hacen fallar `06. Complejidad y Mantenibilidad`, `CI PR / quality` y `CD Azure Deployment / verify`.
+  - Corrección: agregados `## Aprobación` (estado pendiente) y `checklists/README.md` en `specs/16-panel-administrativo`, `specs/17-panel-api-integracion`, `specs/18-panel-crud-catalogo`, `specs/19-panel-dashboard-supervision` y `specs/20-landing-admin-ux-funcional`.
+  - Evidencia local: `npm ci`, `npm run typecheck`, `npm run build`, `npm test` (59/59 en 11 suites) y `scripts/check_sdd.ps1` (`SDD-OK`).
+  - Pendiente: publicar (commit/push) estos archivos para que los workflows se ejecuten sobre `main`.

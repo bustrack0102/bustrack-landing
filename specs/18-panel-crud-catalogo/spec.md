@@ -76,3 +76,12 @@ sigue siendo el único intermediario; el cliente nunca accede a SQL Server ni a 
 
 - `specs/16-panel-administrativo/*`, `specs/17-panel-api-integracion/*`.
 - `src/core/config/env.ts`, `src/core/services/authService.ts`, `docs/contratos-integracion.md`.
+
+## Aprobación
+
+- Estado: Pendiente de revisión y aprobación explícita.
+- [ ] Revisión funcional de los criterios de aceptación.
+- [ ] Verificación técnica de plan, tareas y diagramas.
+- [ ] Validación de pruebas y evidencias.
+- [ ] Aprobación explícita del responsable del proyecto.
+

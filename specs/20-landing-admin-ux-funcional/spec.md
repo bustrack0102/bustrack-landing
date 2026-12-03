@@ -66,3 +66,12 @@ experiencia de usuarios normales**:
 - [ ] Mapas en Rutas, Paradas y Destinos con marcadores seleccionables.
 - [ ] Dashboard usa gráficas SVG con los mismos datos reales.
 - [ ] `npm run typecheck`, `npm run build` y `npm test` en verde.
+
+## Aprobación
+
+- Estado: Pendiente de revisión y aprobación explícita.
+- [ ] Revisión funcional de los criterios de aceptación.
+- [ ] Verificación técnica de plan, tareas y diagramas.
+- [ ] Validación de pruebas y evidencias.
+- [ ] Aprobación explícita del responsable del proyecto.
+

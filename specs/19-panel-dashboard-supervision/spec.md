@@ -77,3 +77,12 @@ autenticación, móvil ni las 17 secciones del panel.
 - `specs/16-panel-administrativo/*`, `specs/17-panel-api-integracion/*`,
   `specs/18-panel-crud-catalogo/*`.
 - `src/core/services/adminApi.ts`, `src/core/models/*`, `docs/contratos-integracion.md`.
+
+## Aprobación
+
+- Estado: Pendiente de revisión y aprobación explícita.
+- [ ] Revisión funcional de los criterios de aceptación.
+- [ ] Verificación técnica de plan, tareas y diagramas.
+- [ ] Validación de pruebas y evidencias.
+- [ ] Aprobación explícita del responsable del proyecto.
+

@@ -76,3 +76,12 @@ de usuarios, `POST /api/v1/Auth/logout`, `/api/v1/Probe/*` (solo no-prod).
 
 - `specs/16-panel-administrativo/*`, `src/core/services/authService.ts`, `src/core/config/env.ts`.
 - `docs/contratos-integracion.md`.
+
+## Aprobación
+
+- Estado: Pendiente de revisión y aprobación explícita.
+- [ ] Revisión funcional de los criterios de aceptación.
+- [ ] Verificación técnica de plan, tareas y diagramas.
+- [ ] Validación de pruebas y evidencias.
+- [ ] Aprobación explícita del responsable del proyecto.
+

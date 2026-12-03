@@ -61,3 +61,12 @@ administrativo ni roles/RBAC en código. La autenticación y las sesiones ya est
 - `constitution.md`, `AGENTS.md`, `Memoria.md`.
 - `specs/04-autenticacion`, `specs/05-gestion-de-sesiones`.
 - `docs/contratos-integracion.md`.
+
+## Aprobación
+
+- Estado: Pendiente de revisión y aprobación explícita.
+- [ ] Revisión funcional de los criterios de aceptación.
+- [ ] Verificación técnica de plan, tareas y diagramas.
+- [ ] Validación de pruebas y evidencias.
+- [ ] Aprobación explícita del responsable del proyecto.
+
