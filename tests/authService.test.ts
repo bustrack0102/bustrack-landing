@@ -55,6 +55,26 @@ describe('AuthService — Contratos y Seguridad de Sesión', () => {
   });
 
   it('persiste la sesión y el usuario recordado en localStorage cuando Recordarme está activo', () => {
+    const store = new Map<string, string>();
+    const memoryStorage: Storage = {
+      get length() {
+        return store.size;
+      },
+      clear: () => store.clear(),
+      getItem: (key: string) => store.get(key) ?? null,
+      key: (index: number) => Array.from(store.keys())[index] ?? null,
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+      setItem: (key: string, value: string) => {
+        store.set(key, String(value));
+      },
+    };
+    Object.defineProperty(window, 'localStorage', {
+      value: memoryStorage,
+      configurable: true,
+    });
+
     const futureIso = new Date(Date.now() + 3600 * 1000).toISOString();
     saveStoredSession({
       userName: 'Ana Torres',
