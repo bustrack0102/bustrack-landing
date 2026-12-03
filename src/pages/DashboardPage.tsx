@@ -167,7 +167,8 @@ export const DashboardPage: React.FC = () => {
   const displayEmail = profile?.correo || session?.email || 'No especificado';
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 bg-[#fbf9f8] min-h-[calc(100vh-140px)]">
+    <div className="w-full bg-[#fbf9f8] min-h-[calc(100vh-72px)]">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="rounded-3xl border border-rose-200 bg-gradient-to-br from-[#fff0e8] via-white to-[#fff8f4] p-6 sm:p-8 shadow-warm-md">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div>
@@ -545,6 +546,7 @@ export const DashboardPage: React.FC = () => {
           <ArrowLeft className="h-4 w-4" />
           <span>Volver al inicio de BusTrack</span>
         </Link>
+      </div>
       </div>
     </div>
   );

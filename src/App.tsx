@@ -74,7 +74,11 @@ export const AppRoutes: React.FC = () => {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0c0e12] text-neutral-100">
+    <div
+      className={`flex min-h-screen flex-col ${
+        isAccountSession ? 'bg-[#fbf9f8] text-[#1b1c1c]' : 'bg-[#0c0e12] text-neutral-100'
+      }`}
+    >
       <RouteAnalyticsTracker />
       {!isHome && <Navbar />}
       <main className="flex-1">
