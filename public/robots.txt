@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Allow: /privacidad
+Allow: /manejo-datos
+Disallow: /admin
+Disallow: /panel
+Disallow: /login
+Disallow: /denegado
+
+Sitemap: https://bustrack-landing.wonderfulpebble-cdcb3396.northcentralus.azurecontainerapps.io/sitemap.xml
