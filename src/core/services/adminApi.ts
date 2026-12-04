@@ -1,11 +1,15 @@
 import { appConfig } from '../config/env';
 import type { AdminApiErrorKind, PagedResult, SddUsuario, ServiceProbe } from '../models/admin';
 import type {
+  AdminAuditoriaResponse,
+  AdminConfiguracion,
   AdminListResult,
+  AdminSaludServiciosResponse,
   ApiHealthResponse,
   CalificacionItem,
   CalificacionPagedWire,
   CalificacionResumenWire,
+  CandidatoParadaItem,
   DestinoCategoriaCount,
   DestinoItem,
   DestinoUpsertInput,
@@ -21,17 +25,25 @@ import type {
   HorarioUpsertInput,
   ImportacionExecuteInput,
   ImportacionItem,
+  LoteSensorItem,
   MedioTransporteCreateInput,
   MedioTransporteItem,
   MedioTransporteUpdateInput,
+  PagedUsuariosAdminResponse,
   ParadaAutocompleteItem,
   ParadaListItem,
   ParadaUpsertInput,
+  RecomendacionItem,
+  RecomendacionRequestInput,
   RutaCatalogoItem,
+  RutaDetalle,
   RutaPagedWire,
   RutaUpsertInput,
   TarifaItem,
   TarifaUpsertInput,
+  TelemetriaInferenciaInput,
+  TelemetriaInferenciaResponse,
+  UsuarioAdminItem,
 } from '../models/adminResources';
 
 export const MIN_PAGE_SIZE = 1;
@@ -120,7 +132,7 @@ function buildQuery(query?: object): string {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   token?: string;
   body?: unknown;
   query?: object;
@@ -721,4 +733,167 @@ export async function probeApiHealth(): Promise<ServiceProbe> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Usuarios reales — /api/v1/usuarios
+// ---------------------------------------------------------------------------
+export async function listUsuariosAdmin(
+  token: string,
+  query: { q?: string; rol?: string; activo?: boolean; pagina?: number; tamanoPagina?: number } = {}
+): Promise<PagedUsuariosAdminResponse> {
+  return request<PagedUsuariosAdminResponse>('/api/v1/usuarios', {
+    token,
+    query: {
+      q: query.q,
+      rol: query.rol,
+      activo: query.activo,
+      pagina: clampPage(query.pagina ?? 1),
+      tamanoPagina: clampPageSize(query.tamanoPagina ?? 10),
+    },
+  });
+}
+
+export async function setUsuarioEstadoAdmin(
+  token: string,
+  id: string,
+  activo: boolean
+): Promise<UsuarioAdminItem> {
+  return request<UsuarioAdminItem>(`/api/v1/usuarios/${encodeURIComponent(id)}/estado`, {
+    method: 'PATCH',
+    token,
+    body: { activo },
+  });
+}
+
+export async function deleteUsuarioAdmin(token: string, id: string): Promise<void> {
+  await request<unknown>(`/api/v1/usuarios/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    token,
+  });
+}
+
+export async function getRutaDetalle(token: string, id: string): Promise<RutaDetalle> {
+  return request<RutaDetalle>(`/api/v1/rutas/${encodeURIComponent(id)}`, { token });
+}
+
+// ---------------------------------------------------------------------------
+// GenAI — /api/v1/recomendaciones
+// ---------------------------------------------------------------------------
+export async function solicitarRecomendacionIa(
+  token: string,
+  input: RecomendacionRequestInput
+): Promise<RecomendacionItem> {
+  return request<RecomendacionItem>('/api/v1/recomendaciones', {
+    method: 'POST',
+    token,
+    body: input,
+  });
+}
+
+export async function listRecomendacionesHistorial(token: string): Promise<RecomendacionItem[]> {
+  return request<RecomendacionItem[]>('/api/v1/recomendaciones/historial', { token });
+}
+
+export async function enviarRetroalimentacionIa(
+  token: string,
+  id: string,
+  utilidadPuntuacion: number,
+  comentario?: string
+): Promise<void> {
+  await request<unknown>(`/api/v1/recomendaciones/${encodeURIComponent(id)}/retroalimentacion`, {
+    method: 'POST',
+    token,
+    body: { UtilidadPuntuacion: utilidadPuntuacion, Comentario: comentario ?? null },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// ML — /api/v1/sensores/lotes, /candidatos-parada, /telemetria/inferencia
+// ---------------------------------------------------------------------------
+export async function listSensoresLotes(
+  token: string,
+  rutaId?: string
+): Promise<LoteSensorItem[]> {
+  return request<LoteSensorItem[]>('/api/v1/sensores/lotes', {
+    token,
+    query: rutaId ? { rutaId } : undefined,
+  });
+}
+
+export async function listCandidatosParada(
+  token: string,
+  estado?: string
+): Promise<CandidatoParadaItem[]> {
+  return request<CandidatoParadaItem[]>('/api/v1/candidatos-parada', {
+    token,
+    query: estado ? { estado } : undefined,
+  });
+}
+
+export async function validarCandidatoParada(
+  token: string,
+  id: string,
+  aprobar: boolean,
+  nombreFinal?: string,
+  comentario?: string
+): Promise<CandidatoParadaItem> {
+  return request<CandidatoParadaItem>(`/api/v1/admin/candidatos-parada/${encodeURIComponent(id)}/validar`, {
+    method: 'PATCH',
+    token,
+    body: {
+      Aprobar: aprobar,
+      NombreFinal: nombreFinal ?? null,
+      Comentario: comentario ?? null,
+    },
+  });
+}
+
+export async function inferenciaTelemetriaMl(
+  token: string,
+  input: TelemetriaInferenciaInput
+): Promise<TelemetriaInferenciaResponse> {
+  return request<TelemetriaInferenciaResponse>('/api/v1/telemetria/inferencia', {
+    method: 'POST',
+    token,
+    body: input,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Auditoría, Salud de Servicios y Configuración — /api/v1/admin/*
+// ---------------------------------------------------------------------------
+export async function getAdminAuditoria(
+  token: string,
+  limite = 40
+): Promise<AdminAuditoriaResponse> {
+  return request<AdminAuditoriaResponse>('/api/v1/admin/auditoria', {
+    token,
+    query: { limite },
+  });
+}
+
+export async function getAdminSaludServicios(
+  token: string,
+  forzar = false
+): Promise<AdminSaludServiciosResponse> {
+  return request<AdminSaludServiciosResponse>('/api/v1/admin/salud-servicios', {
+    token,
+    query: forzar ? { forzar: true } : undefined,
+  });
+}
+
+export async function getAdminConfiguracion(token: string): Promise<AdminConfiguracion> {
+  return request<AdminConfiguracion>('/api/v1/admin/configuracion', { token });
+}
+
+export async function updateAdminConfiguracion(
+  token: string,
+  payload: Omit<AdminConfiguracion, 'ActualizadoEnUtc'>
+): Promise<AdminConfiguracion> {
+  return request<AdminConfiguracion>('/api/v1/admin/configuracion', {
+    method: 'PUT',
+    token,
+    body: payload,
+  });
 }

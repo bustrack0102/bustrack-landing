@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
+  Eye,
   Pencil,
   Plus,
   RefreshCw,
@@ -11,7 +12,13 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../core/context/AuthContext';
-import { AdminApiError } from '../../core/services/adminApi';
+import {
+  AdminApiError,
+  getRutaDetalle,
+  listEmpresas,
+  listMedios,
+} from '../../core/services/adminApi';
+import type { RutaDetalle } from '../../core/models/adminResources';
 import { AdminPageHeader, LiveDataBadge } from './AdminPageHeader';
 import { useAdminResource } from './useAdminResource';
 import { CoordinateMap } from '../../shared/components/CoordinateMap';
@@ -376,9 +383,67 @@ export function AdminResourcePage<T>({ config }: AdminResourcePageProps<T>): Rea
   const [formOpen, setFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<T | null>(null);
   const [deletingItem, setDeletingItem] = useState<T | null>(null);
+  const [rutaDetalle, setRutaDetalle] = useState<RutaDetalle | null>(null);
+  const [rutaDetalleLoading, setRutaDetalleLoading] = useState(false);
+  const [rutaDetalleError, setRutaDetalleError] = useState<string | null>(null);
+  const [empresaOptions, setEmpresaOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [medioOptions, setMedioOptions] = useState<Array<{ value: string; label: string }>>([]);
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastClose = useCallback(() => setToast(null), []);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!formOpen || config.key !== 'rutas' || !token) {
+      return;
+    }
+    let active = true;
+    Promise.allSettled([
+      listEmpresas(token, { activo: true, pagina: 1, tamanoPagina: 100 }),
+      listMedios(token),
+    ]).then(([empRes, medRes]) => {
+      if (!active) {
+        return;
+      }
+      if (empRes.status === 'fulfilled') {
+        setEmpresaOptions(
+          empRes.value.items.map((e) => ({
+            value: e.Id,
+            label: `${e.Nombre} (${e.MunicipioBase})`,
+          }))
+        );
+      }
+      if (medRes.status === 'fulfilled') {
+        setMedioOptions(
+          medRes.value.map((m) => ({
+            value: String(m.id),
+            label: `${m.nombre} (#${m.id})`,
+          }))
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [formOpen, config.key, token]);
+
+  const openRutaDetail = async (rutaId: string) => {
+    if (!token) {
+      return;
+    }
+    setRutaDetalle(null);
+    setRutaDetalleError(null);
+    setRutaDetalleLoading(true);
+    try {
+      const detail = await getRutaDetalle(token, rutaId);
+      setRutaDetalle(detail);
+    } catch (cause) {
+      setRutaDetalleError(
+        cause instanceof AdminApiError ? cause.message : 'No se pudo consultar el detalle de la ruta.'
+      );
+    } finally {
+      setRutaDetalleLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (debounceRef.current) {
@@ -618,6 +683,17 @@ export function AdminResourcePage<T>({ config }: AdminResourcePageProps<T>): Rea
                     {showActions && (
                       <td className="px-5 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          {config.key === 'rutas' && (
+                            <button
+                              type="button"
+                              onClick={() => openRutaDetail(config.idOf(item))}
+                              aria-label={`Consultar ${config.labelOf(item)}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 px-2 py-1 text-[10px] font-semibold text-sky-300 transition hover:bg-sky-500/10"
+                            >
+                              <Eye className="h-3 w-3" aria-hidden="true" />
+                              Detalle
+                            </button>
+                          )}
                           {config.canEdit && (
                             <button
                               type="button"
@@ -688,13 +764,107 @@ export function AdminResourcePage<T>({ config }: AdminResourcePageProps<T>): Rea
       {formOpen && (
         <ResourceFormModal
           title={editingItem ? `Editar ${config.singular}` : `Nuevo ${config.singular}`}
-          fields={fields}
+          fields={fields.map((field) => {
+            if (config.key === 'rutas' && field.name === 'empresaId' && empresaOptions.length > 0) {
+              return { ...field, type: 'select', options: empresaOptions };
+            }
+            if (config.key === 'rutas' && field.name === 'medioTransporteId' && medioOptions.length > 0) {
+              return { ...field, type: 'select', options: medioOptions };
+            }
+            return field;
+          })}
           initialValues={editingItem ? config.toForm?.(editingItem) ?? emptyForm : emptyForm}
           submitLabel={editingItem ? 'Guardar cambios' : 'Crear'}
           validate={config.validate}
           onCancel={closeForm}
           onSubmit={handleSubmit}
         />
+      )}
+
+      {(rutaDetalleLoading || rutaDetalle || rutaDetalleError) && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Detalle de ruta"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-[#12151c] p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+              <div>
+                <h3 className="text-base font-bold text-white">
+                  {rutaDetalle ? `${rutaDetalle.Codigo} · ${rutaDetalle.Nombre}` : 'Detalle de ruta'}
+                </h3>
+                {rutaDetalle && (
+                  <p className="mt-1 text-xs text-neutral-400">
+                    {rutaDetalle.EmpresaNombre} · {rutaDetalle.MedioTransporteNombre}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setRutaDetalle(null);
+                  setRutaDetalleError(null);
+                }}
+                aria-label="Cerrar detalle"
+                className="rounded-lg p-1.5 text-neutral-400 hover:bg-white/5 hover:text-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {rutaDetalleLoading && (
+              <p className="py-8 text-center text-xs text-neutral-300">Cargando detalle de ruta…</p>
+            )}
+
+            {rutaDetalleError && (
+              <p className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                {rutaDetalleError}
+              </p>
+            )}
+
+            {rutaDetalle && (
+              <div className="mt-4 space-y-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                    <p className="text-[10px] uppercase text-neutral-500">Tarifa base</p>
+                    <p className="mt-1 text-sm font-bold text-white">
+                      ${rutaDetalle.TarifaBaseMxn.toFixed(2)} MXN
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                    <p className="text-[10px] uppercase text-neutral-500">Horario</p>
+                    <p className="mt-1 text-sm font-bold text-white">
+                      {rutaDetalle.PrimerHorario} – {rutaDetalle.UltimoHorario}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                    <p className="text-[10px] uppercase text-neutral-500">Frecuencia</p>
+                    <p className="mt-1 text-sm font-bold text-white">
+                      Cada {rutaDetalle.FrecuenciaMinutos} min
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                    <p className="text-[10px] uppercase text-neutral-500">Paradas</p>
+                    <p className="mt-1 text-sm font-bold text-white">{rutaDetalle.Paradas.length}</p>
+                  </div>
+                </div>
+
+                {rutaDetalle.Paradas.length > 0 && (
+                  <CoordinateMap
+                    title="Recorrido en Google Maps"
+                    points={rutaDetalle.Paradas.map((p) => ({
+                      id: p.ParadaId,
+                      label: `${p.Orden}. ${p.Nombre}`,
+                      latitude: p.Latitud,
+                      longitude: p.Longitud,
+                    }))}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {deletingItem && (

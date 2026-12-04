@@ -65,8 +65,10 @@ function mockDashboardApi(overrides: { failCatalog?: boolean } = {}) {
         ])
       );
     }
-    if (url.includes('/SDDUsuarios')) {
-      return Promise.resolve(jsonResponse({ Items: [], TotalCount: 7, Page: 1, PageSize: 1 }));
+    if (url.includes('/api/v1/usuarios')) {
+      return Promise.resolve(
+        jsonResponse({ totalRegistros: 7, paginaActual: 1, totalPaginas: 1, items: [] })
+      );
     }
     if (url.includes('/calificaciones/resumen')) {
       return Promise.resolve(jsonResponse(RESUMEN));

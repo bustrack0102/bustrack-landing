@@ -1,9 +1,53 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, ChevronDown, ExternalLink, LogOut, Menu, Search, X } from 'lucide-react';
+import { AlertTriangle, Bell, ChevronDown, ExternalLink, LogOut, Menu, RefreshCw, Search, X } from 'lucide-react';
 import { useAuth } from '../../core/context/AuthContext';
 import { BusTrackLogo } from '../../shared/components/BusTrackLogo';
 import { ADMIN_MENU_GROUPS, adminSections, DEMO_NOTICE } from './adminSections';
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  message: string;
+}
+
+class AdminErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  ErrorBoundaryState
+> {
+  state: ErrorBoundaryState = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, message: error.message || 'Error inesperado en el módulo.' };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-rose-100"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-300" aria-hidden="true" />
+            <div>
+              <h2 className="text-sm font-bold text-white">No se pudo renderizar este módulo</h2>
+              <p className="mt-1 text-xs text-rose-200/80">{this.state.message}</p>
+              <button
+                type="button"
+                onClick={() => this.setState({ hasError: false, message: '' })}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-rose-400/30 bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-500/30"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Reintentar módulo
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export const AdminLayout: React.FC = () => {
   const { session, logout } = useAuth();
@@ -246,12 +290,13 @@ export const AdminLayout: React.FC = () => {
           id="contenido-admin"
           className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
         >
-          <Outlet />
+          <AdminErrorBoundary key={location.pathname}>
+            <Outlet />
+          </AdminErrorBoundary>
         </main>
 
         <footer className="border-t border-white/10 px-4 py-6 text-center text-[11px] text-neutral-500 sm:px-6">
-          BusTrack Admin · Estructura visual de demostración · Sin operaciones CRUD ni escritura
-          contra la API.
+          BusTrack Admin · Panel conectado a la API central en producción.
         </footer>
       </div>
     </div>

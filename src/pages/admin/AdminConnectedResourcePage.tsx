@@ -27,23 +27,23 @@ export const AdminConnectedResourcePage: React.FC<AdminConnectedResourcePageProp
 }) => {
   switch (resourceKey) {
     case 'empresas':
-      return <AdminResourcePage config={empresasResource} />;
+      return <AdminResourcePage key={resourceKey} config={empresasResource} />;
     case 'medios-transporte':
-      return <AdminResourcePage config={mediosResource} />;
+      return <AdminResourcePage key={resourceKey} config={mediosResource} />;
     case 'rutas':
-      return <AdminResourcePage config={rutasResource} />;
+      return <AdminResourcePage key={resourceKey} config={rutasResource} />;
     case 'paradas':
-      return <AdminResourcePage config={paradasResource} />;
+      return <AdminResourcePage key={resourceKey} config={paradasResource} />;
     case 'destinos':
-      return <AdminResourcePage config={destinosResource} />;
+      return <AdminResourcePage key={resourceKey} config={destinosResource} />;
     case 'horarios':
-      return <AdminResourcePage config={horariosResource} />;
+      return <AdminResourcePage key={resourceKey} config={horariosResource} />;
     case 'tarifas':
-      return <AdminResourcePage config={tarifasResource} />;
+      return <AdminResourcePage key={resourceKey} config={tarifasResource} />;
     case 'valoraciones':
-      return <AdminResourcePage config={valoracionesResource} />;
+      return <AdminResourcePage key={resourceKey} config={valoracionesResource} />;
     case 'importaciones':
-      return <AdminResourcePage config={fuentesDatosResource} />;
+      return <AdminResourcePage key={resourceKey} config={fuentesDatosResource} />;
     default:
       return null;
   }

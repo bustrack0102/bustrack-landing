@@ -1,62 +1,118 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Server } from 'lucide-react';
+import { Clock, RefreshCw, Server } from 'lucide-react';
+import { useAuth } from '../../core/context/AuthContext';
+import { getAdminSaludServicios } from '../../core/services/adminApi';
+import type { AdminSaludServiciosResponse, AdminServiceProbeItem } from '../../core/models/adminResources';
 import { AdminPageHeader, LiveDataBadge } from './AdminPageHeader';
 import { getAdminSection } from './adminSections';
-import { probeApiCore, probeApiReadiness } from '../../core/services/adminApi';
-import type { ServiceProbe } from '../../core/models/admin';
 
-type ProbeStatus = 'loading' | 'ready';
+export const PROBE_INTERVAL_STORAGE_KEY = 'bustrack.admin.probeIntervalSeconds';
+const DEFAULT_INTERVAL_SECONDS = 60;
 
-const NOT_CONNECTED = [
-  { name: 'Autenticación', detail: 'Se valida a través del login; sin sonda dedicada.' },
-  { name: 'Catálogo público', detail: 'Esta API no expone endpoints de catálogo todavía.' },
-  { name: 'IA / ML', detail: 'Microservicio independiente; no conectado a este panel.' },
-];
+function readStoredIntervalSeconds(): number {
+  try {
+    const raw = window.localStorage.getItem(PROBE_INTERVAL_STORAGE_KEY);
+    const parsed = Number(raw);
+    if ([0, 30, 60, 120, 300].includes(parsed)) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return DEFAULT_INTERVAL_SECONDS;
+}
 
-function probeTone(probe: ServiceProbe): string {
-  return probe.ok
-    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-    : 'border-rose-500/30 bg-rose-500/10 text-rose-300';
+function statusTone(estado: string): string {
+  if (estado === 'Healthy') {
+    return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+  }
+  if (estado === 'Degraded') {
+    return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
+  }
+  return 'border-rose-500/30 bg-rose-500/10 text-rose-300';
+}
+
+function dotTone(estado: string): string {
+  if (estado === 'Healthy') {
+    return 'bg-emerald-400';
+  }
+  if (estado === 'Degraded') {
+    return 'bg-amber-400';
+  }
+  return 'bg-rose-400';
+}
+
+function statusLabel(estado: string): string {
+  if (estado === 'Healthy') {
+    return 'Operativo';
+  }
+  if (estado === 'Degraded') {
+    return 'Degradado';
+  }
+  return 'Caído';
 }
 
 export const AdminServiceStatusPage: React.FC = () => {
   const section = getAdminSection('estado-servicios');
-  const [probes, setProbes] = useState<ServiceProbe[]>([]);
-  const [status, setStatus] = useState<ProbeStatus>('loading');
-  const [reloadKey, setReloadKey] = useState(0);
+  const { session } = useAuth();
+  const token = session?.bearerValue;
 
-  const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
+  const [salud, setSalud] = useState<AdminSaludServiciosResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [intervalSeconds, setIntervalSeconds] = useState<number>(readStoredIntervalSeconds);
+  const [error, setError] = useState<string | null>(null);
+
+  const runProbe = useCallback(
+    async (forzar = false) => {
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await getAdminSaludServicios(token, forzar);
+        setSalud(res);
+      } catch {
+        setError('No se pudo consultar el estado consolidado de servicios.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [token]
+  );
 
   useEffect(() => {
-    let active = true;
-    setStatus('loading');
+    void runProbe(false);
+  }, [runProbe]);
 
-    Promise.all([probeApiCore(), probeApiReadiness()])
-      .then((results) => {
-        if (!active) {
-          return;
-        }
-        setProbes(results);
-        setStatus('ready');
-      })
-      .catch(() => {
-        if (!active) {
-          return;
-        }
-        setProbes([]);
-        setStatus('ready');
-      });
+  useEffect(() => {
+    if (intervalSeconds <= 0) {
+      return;
+    }
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      void runProbe(false);
+    }, intervalSeconds * 1000);
+    return () => clearInterval(timer);
+  }, [intervalSeconds, runProbe]);
 
-    return () => {
-      active = false;
-    };
-  }, [reloadKey]);
+  const handleIntervalChange = (nextSeconds: number) => {
+    setIntervalSeconds(nextSeconds);
+    try {
+      window.localStorage.setItem(PROBE_INTERVAL_STORAGE_KEY, String(nextSeconds));
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   return (
     <div className="space-y-6">
       <AdminPageHeader
         title={section?.label ?? 'Estado de servicios'}
-        description="Verificación real de la API central y de su readiness (incluye SQL Server)."
+        description="Sonda periódica de bajo consumo sobre endpoint único con caché de 15 s y pausa automática en pestaña oculta."
         icon={section?.icon ?? Server}
         badge={<LiveDataBadge />}
       />
@@ -65,89 +121,90 @@ export const AdminServiceStatusPage: React.FC = () => {
         role="note"
         className="rounded-2xl border border-sky-500/30 bg-sky-500/10 p-4 text-xs leading-relaxed text-sky-200"
       >
-        <strong className="font-bold text-sky-100">Sondas reales.</strong> Se consultan{' '}
-        <code className="rounded bg-black/30 px-1 py-0.5 text-[11px]">GET /api/v1/Ping</code> y{' '}
-        <code className="rounded bg-black/30 px-1 py-0.5 text-[11px]">GET /health/ready</code> de la
-        API central. No se accede directamente a la base de datos.
+        <strong className="font-bold text-sky-100">Optimización de recursos:</strong> Una sola
+        petición consolidada a{' '}
+        <code className="rounded bg-black/30 px-1 py-0.5 text-[11px]">
+          GET /api/v1/admin/salud-servicios
+        </code>{' '}
+        verifica API Core, MongoDB, GenAI y ML en paralelo con caché de 15 s en servidor y se
+        pausa cuando la pestaña está en segundo plano.
       </div>
 
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-bold text-white">Dependencias verificadas</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs text-neutral-300">
+          <Clock className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+          <span>Frecuencia de sonda:</span>
+          <select
+            value={intervalSeconds}
+            onChange={(e) => handleIntervalChange(Number(e.target.value))}
+            aria-label="Intervalo de sonda"
+            className="rounded-lg border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-white focus:border-[#cf1b1b]/60 focus:outline-none"
+          >
+            <option value={30}>Cada 30 s</option>
+            <option value={60}>Cada 60 s (recomendado)</option>
+            <option value={120}>Cada 2 min</option>
+            <option value={300}>Cada 5 min</option>
+            <option value={0}>Solo manual</option>
+          </select>
+          {salud && (
+            <span className="text-[11px] text-neutral-500">
+              {salud.DesdeCache ? 'Respuesta en caché' : 'Medición en vivo'} ·{' '}
+              {new Date(salud.ConsultadoEnUtc).toLocaleTimeString('es-MX')}
+            </span>
+          )}
+        </div>
+
         <button
           type="button"
-          onClick={refresh}
-          disabled={status === 'loading'}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-neutral-300 transition hover:border-[#cf1b1b]/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => runProbe(true)}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-[11px] font-semibold text-neutral-300 transition hover:border-[#cf1b1b]/40 hover:text-white disabled:opacity-50"
         >
           <RefreshCw
-            className={`h-3.5 w-3.5 ${status === 'loading' ? 'animate-spin' : ''}`}
+            className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
             aria-hidden="true"
           />
-          Re-verificar
+          Re-verificar ahora
         </button>
       </div>
 
+      {error && (
+        <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-200">
+          {error}
+        </div>
+      )}
+
       <section aria-label="Sondas de la API" className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {status === 'loading' && (
-          <article
-            role="status"
-            aria-live="polite"
-            className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:col-span-2"
-          >
+        {loading && !salud && (
+          <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:col-span-2">
             <p className="text-sm font-semibold text-white">Verificando servicios…</p>
-            <p className="mt-1 text-xs text-neutral-400">Consultando la API central.</p>
           </article>
         )}
 
-        {status === 'ready' &&
-          probes.map((probe) => (
-            <article
-              key={probe.key}
-              className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <Server className="h-4 w-4 text-rose-400" aria-hidden="true" />
-                  <h3 className="text-sm font-bold text-white">{probe.name}</h3>
-                </div>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold ${probeTone(probe)}`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${probe.ok ? 'bg-emerald-400' : 'bg-rose-400'}`}
-                    aria-hidden="true"
-                  />
-                  {probe.ok ? 'Operativo' : 'Degradado'}
-                </span>
+        {salud?.Servicios.map((probe: AdminServiceProbeItem) => (
+          <article
+            key={probe.Nombre}
+            className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-white">{probe.Nombre}</h3>
+                <p className="text-[10px] uppercase tracking-wider text-neutral-500">
+                  {probe.Categoria}
+                </p>
               </div>
-              <p className="mt-3 text-xs text-neutral-400">
-                {probe.detail} · {probe.latencyMs} ms
-              </p>
-            </article>
-          ))}
-      </section>
-
-      <section
-        aria-label="Servicios no conectados"
-        className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]"
-      >
-        <div className="border-b border-white/10 px-5 py-4">
-          <h2 className="text-sm font-bold text-white">Servicios sin sonda disponible</h2>
-          <p className="mt-0.5 text-xs text-neutral-400">
-            Requieren endpoints adicionales o pertenecen a otro despliegue.
-          </p>
-        </div>
-        <ul className="divide-y divide-white/5">
-          {NOT_CONNECTED.map((service) => (
-            <li
-              key={service.name}
-              className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <span className="text-xs font-semibold text-neutral-300">{service.name}</span>
-              <span className="text-[11px] text-neutral-500">{service.detail}</span>
-            </li>
-          ))}
-        </ul>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusTone(probe.Estado)}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${dotTone(probe.Estado)}`} aria-hidden="true" />
+                {statusLabel(probe.Estado)}
+              </span>
+            </div>
+            <p className="mt-3 text-xs text-neutral-400">
+              {probe.Detalle} · {probe.LatenciaMs} ms
+            </p>
+          </article>
+        ))}
       </section>
     </div>
   );

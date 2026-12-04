@@ -342,3 +342,173 @@ export interface ApiHealthResponse {
   version: string;
   timestampUtc: string;
 }
+
+// ---------------------------------------------------------------------------
+// Usuarios reales — GET /api/v1/usuarios, PATCH /estado, DELETE
+// ---------------------------------------------------------------------------
+export interface UsuarioAdminItem {
+  id: string;
+  nombreCompleto: string;
+  correo: string;
+  rol: string;
+  activo: boolean;
+  ultimoAcceso: string | null;
+}
+
+export interface PagedUsuariosAdminResponse {
+  totalRegistros: number;
+  paginaActual: number;
+  totalPaginas: number;
+  items: UsuarioAdminItem[];
+}
+
+export interface RutaDetalle {
+  Id: string;
+  Codigo: string;
+  Nombre: string;
+  Descripcion: string | null;
+  EmpresaNombre: string;
+  MedioTransporteNombre: string;
+  ParadaOrigen: string;
+  ParadaDestino: string;
+  TarifaBaseMxn: number;
+  PrimerHorario: string;
+  UltimoHorario: string;
+  FrecuenciaMinutos: number;
+  DiasOperacion: string;
+  DuracionEstimadaMin: number;
+  DistanciaKm: number;
+  Activa: boolean;
+  Paradas: Array<{
+    Orden: number;
+    ParadaId: string;
+    Nombre: string;
+    Latitud: number;
+    Longitud: number;
+  }>;
+}
+
+// ---------------------------------------------------------------------------
+// GenAI — /api/v1/recomendaciones
+// ---------------------------------------------------------------------------
+export interface RecomendacionRequestInput {
+  Origen: string;
+  Destino: string;
+  Prioridad?: string;
+  HoraSalida?: string | null;
+  PreguntaLibre?: string | null;
+}
+
+export interface RecomendacionItem {
+  Id: string;
+  Origen: string;
+  Destino: string;
+  Prioridad: string;
+  RutaRecomendadaId: string | null;
+  RutaRecomendadaCodigo: string | null;
+  RutaRecomendadaNombre: string | null;
+  Explicacion: string;
+  ModeloUsado: string;
+  UtilidadPuntuacion: number | null;
+  CreadoEnUtc: string;
+}
+
+// ---------------------------------------------------------------------------
+// ML & Telemetría — /api/v1/sensores/lotes, /candidatos-parada, /telemetria/inferencia
+// ---------------------------------------------------------------------------
+export interface LoteSensorItem {
+  Id: string;
+  RutaId: string;
+  TotalMuestras: number;
+  ClasificacionPrincipal: string;
+  ConfianzaGlobal: number;
+  CreadoEnUtc: string;
+}
+
+export interface CandidatoParadaItem {
+  Id: string;
+  RutaId: string;
+  LoteId: string;
+  NombreSugerido: string;
+  Municipio: string;
+  Latitud: number;
+  Longitud: number;
+  Confianza: number;
+  Estado: string;
+  CreadoEnUtc: string;
+}
+
+export interface TelemetriaInferenciaInput {
+  Latitud: number;
+  Longitud: number;
+  VelocidadKmh: number;
+  AceleracionMs2: number;
+  GiroscopioRadS: number;
+  TipoTransporteSugerido?: string;
+}
+
+export interface TelemetriaInferenciaResponse {
+  ModoDetectado: string;
+  Confianza: number;
+  EsPosibleParada: boolean;
+  ModeloUsado: string;
+}
+
+// ---------------------------------------------------------------------------
+// Auditoría, Salud de Servicios y Configuración — /api/v1/admin/*
+// ---------------------------------------------------------------------------
+export interface AdminSesionItem {
+  Id: string;
+  UsuarioId: string;
+  NombreCompleto: string;
+  Correo: string;
+  Rol: string;
+  DispositivoInfo: string;
+  FechaCreacionUtc: string;
+  FechaExpiracionUtc: string;
+  UltimoAccesoUtc: string | null;
+  Activa: boolean;
+}
+
+export interface AdminActividadItem {
+  Id: string;
+  Tipo: string;
+  Actor: string;
+  Descripcion: string;
+  FechaUtc: string;
+  Estado: string;
+}
+
+export interface AdminAuditoriaResponse {
+  TotalSesionesActivas: number;
+  TotalUsuariosActivos: number;
+  TotalUsuariosRegistrados: number;
+  GeneradoEnUtc: string;
+  Sesiones: AdminSesionItem[];
+  ActividadReciente: AdminActividadItem[];
+}
+
+export interface AdminServiceProbeItem {
+  Nombre: string;
+  Categoria: string;
+  Estado: 'Healthy' | 'Degraded' | 'Unhealthy' | string;
+  LatenciaMs: number;
+  Detalle: string;
+}
+
+export interface AdminSaludServiciosResponse {
+  EstadoGlobal: string;
+  DesdeCache: boolean;
+  ConsultadoEnUtc: string;
+  CacheTtlSegundos: number;
+  Servicios: AdminServiceProbeItem[];
+}
+
+export interface AdminConfiguracion {
+  AnaliticaConsentimiento: boolean;
+  ModoMantenimiento: boolean;
+  RetencionAuditoriaDias: number;
+  IdiomaPanel: string;
+  IntervaloSondaSegundos: number;
+  ActualizadoEnUtc: string;
+}

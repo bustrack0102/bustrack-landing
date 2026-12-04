@@ -19,6 +19,10 @@ import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { AdminSectionPage } from './pages/admin/AdminSectionPage';
 import { AdminUsuariosPage } from './pages/admin/AdminUsuariosPage';
 import { AdminServiceStatusPage } from './pages/admin/AdminServiceStatusPage';
+import { AdminGenAiPage } from './pages/admin/AdminGenAiPage';
+import { AdminMlPage } from './pages/admin/AdminMlPage';
+import { AdminAuditPage } from './pages/admin/AdminAuditPage';
+import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 import { AdminNotFoundPage } from './pages/admin/AdminNotFoundPage';
 import {
   AdminConnectedResourcePage,
@@ -57,6 +61,14 @@ export const AppRoutes: React.FC = () => {
                         <AdminUsuariosPage />
                       ) : section.key === 'estado-servicios' ? (
                         <AdminServiceStatusPage />
+                      ) : section.key === 'inteligencia-artificial' ? (
+                        <AdminGenAiPage />
+                      ) : section.key === 'machine-learning' ? (
+                        <AdminMlPage />
+                      ) : section.key === 'actividad-auditoria' ? (
+                        <AdminAuditPage />
+                      ) : section.key === 'configuracion' ? (
+                        <AdminSettingsPage />
                       ) : isConnectedResourceKey(section.key) ? (
                         <AdminConnectedResourcePage resourceKey={section.key} />
                       ) : (

@@ -223,7 +223,10 @@ describe('BusTrack Admin — Módulos de recursos conectados', () => {
     expect(nombres.length).toBeGreaterThan(0);
     expect(screen.getByText(/Mostrando 1–1 de 1/)).toBeInTheDocument();
     expect(
-      screen.getByRole('img', { name: /Ubicación de paradas/ })
+      screen.getByTitle(/Mapa de Google Maps: Parada Centro/i)
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Abrir en Google Maps/i })
+    ).toHaveAttribute('href', expect.stringContaining('google.com/maps'));
   });
 });
