@@ -393,7 +393,7 @@ export function AdminResourcePage<T>({ config }: AdminResourcePageProps<T>): Rea
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!formOpen || config.key !== 'rutas' || !token) {
+    if (config.key !== 'rutas' || !token) {
       return;
     }
     let active = true;
@@ -424,7 +424,7 @@ export function AdminResourcePage<T>({ config }: AdminResourcePageProps<T>): Rea
     return () => {
       active = false;
     };
-  }, [formOpen, config.key, token]);
+  }, [config.key, token]);
 
   const openRutaDetail = async (rutaId: string) => {
     if (!token) {
@@ -796,7 +796,8 @@ export function AdminResourcePage<T>({ config }: AdminResourcePageProps<T>): Rea
                 </h3>
                 {rutaDetalle && (
                   <p className="mt-1 text-xs text-neutral-400">
-                    {rutaDetalle.EmpresaNombre} · {rutaDetalle.MedioTransporteNombre}
+                    {rutaDetalle.Empresa?.Nombre ?? '—'} ·{' '}
+                    {rutaDetalle.MedioTransporte?.Nombre ?? '—'}
                   </p>
                 )}
               </div>
@@ -827,33 +828,40 @@ export function AdminResourcePage<T>({ config }: AdminResourcePageProps<T>): Rea
               <div className="mt-4 space-y-5">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                    <p className="text-[10px] uppercase text-neutral-500">Tarifa base</p>
+                    <p className="text-[10px] uppercase text-neutral-500">Tarifa</p>
                     <p className="mt-1 text-sm font-bold text-white">
-                      ${rutaDetalle.TarifaBaseMxn.toFixed(2)} MXN
+                      {rutaDetalle.Tarifas?.length > 0
+                        ? `$${rutaDetalle.Tarifas[0].MontoMxn.toFixed(2)} MXN`
+                        : 'Sin tarifa'}
                     </p>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
                     <p className="text-[10px] uppercase text-neutral-500">Horario</p>
                     <p className="mt-1 text-sm font-bold text-white">
-                      {rutaDetalle.PrimerHorario} – {rutaDetalle.UltimoHorario}
+                      {rutaDetalle.Horarios?.length > 0
+                        ? `${rutaDetalle.Horarios[0].HoraInicio} – ${rutaDetalle.Horarios[0].HoraFin}`
+                        : '—'}
                     </p>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                    <p className="text-[10px] uppercase text-neutral-500">Frecuencia</p>
+                    <p className="text-[10px] uppercase text-neutral-500">Duración / Distancia</p>
                     <p className="mt-1 text-sm font-bold text-white">
-                      Cada {rutaDetalle.FrecuenciaMinutos} min
+                      {rutaDetalle.TiempoTotalEstimadoMin ?? 0} min ·{' '}
+                      {(rutaDetalle.DistanciaTotalKm ?? 0).toFixed(1)} km
                     </p>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
                     <p className="text-[10px] uppercase text-neutral-500">Paradas</p>
-                    <p className="mt-1 text-sm font-bold text-white">{rutaDetalle.Paradas.length}</p>
+                    <p className="mt-1 text-sm font-bold text-white">
+                      {rutaDetalle.ParadasEnOrden?.length ?? 0}
+                    </p>
                   </div>
                 </div>
 
-                {rutaDetalle.Paradas.length > 0 && (
+                {(rutaDetalle.ParadasEnOrden?.length ?? 0) > 0 && (
                   <CoordinateMap
                     title="Recorrido en Google Maps"
-                    points={rutaDetalle.Paradas.map((p) => ({
+                    points={rutaDetalle.ParadasEnOrden.map((p) => ({
                       id: p.ParadaId,
                       label: `${p.Orden}. ${p.Nombre}`,
                       latitude: p.Latitud,

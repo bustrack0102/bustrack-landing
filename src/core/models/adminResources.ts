@@ -367,24 +367,37 @@ export interface RutaDetalle {
   Codigo: string;
   Nombre: string;
   Descripcion: string | null;
-  EmpresaNombre: string;
-  MedioTransporteNombre: string;
-  ParadaOrigen: string;
-  ParadaDestino: string;
-  TarifaBaseMxn: number;
-  PrimerHorario: string;
-  UltimoHorario: string;
-  FrecuenciaMinutos: number;
-  DiasOperacion: string;
-  DuracionEstimadaMin: number;
-  DistanciaKm: number;
-  Activa: boolean;
-  Paradas: Array<{
+  DistanciaTotalKm: number;
+  TiempoTotalEstimadoMin: number;
+  Empresa: {
+    Id: string;
+    Nombre: string;
+    Calificacion: number;
+  };
+  MedioTransporte: {
+    Id: number;
+    Nombre: string;
+  };
+  ParadasEnOrden: Array<{
     Orden: number;
     ParadaId: string;
     Nombre: string;
+    Municipio: string;
     Latitud: number;
     Longitud: number;
+  }>;
+  Horarios: Array<{
+    Id: string;
+    DiaSemana: string;
+    HoraInicio: string;
+    HoraFin: string;
+    FrecuenciaMin: number;
+  }>;
+  Tarifas: Array<{
+    Id: string;
+    TipoTarifa: string;
+    MontoMxn: number;
+    Vigente: boolean;
   }>;
 }
 
@@ -439,19 +452,25 @@ export interface CandidatoParadaItem {
 }
 
 export interface TelemetriaInferenciaInput {
-  Latitud: number;
-  Longitud: number;
-  VelocidadKmh: number;
-  AceleracionMs2: number;
-  GiroscopioRadS: number;
-  TipoTransporteSugerido?: string;
+  ViajeId: string;
+  RutaId: string;
+  IntervaloMuestreoMs: number;
+  Muestras: Array<{
+    TimestampRelativoMs: number;
+    AccelX: number;
+    AccelY: number;
+    AccelZ: number;
+  }>;
 }
 
 export interface TelemetriaInferenciaResponse {
-  ModoDetectado: string;
+  InferenciaId: string;
+  ViajeId: string;
+  Clasificacion: string;
   Confianza: number;
-  EsPosibleParada: boolean;
-  ModeloUsado: string;
+  Severidad: number;
+  TotalMuestrasProcesadas: number;
+  ProcesadoEnMs: number;
 }
 
 // ---------------------------------------------------------------------------

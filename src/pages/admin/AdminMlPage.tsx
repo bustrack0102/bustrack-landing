@@ -35,11 +35,11 @@ export const AdminMlPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const [lat, setLat] = useState('20.0525');
-  const [lon, setLon] = useState('-99.3422');
-  const [vel, setVel] = useState('1.8');
-  const [acel, setAcel] = useState('0.25');
-  const [giro, setGiro] = useState('0.05');
+  const [viajeId, setViajeId] = useState('viaje-admin-probe-01');
+  const [rutaId, setRutaId] = useState('0121f5be-69c1-5b5c-b113-4207db7409eb');
+  const [accelX, setAccelX] = useState('0.18');
+  const [accelY, setAccelY] = useState('0.12');
+  const [accelZ, setAccelZ] = useState('9.81');
   const [inferencia, setInferencia] = useState<TelemetriaInferenciaResponse | null>(null);
   const [inferring, setInferring] = useState(false);
 
@@ -100,12 +100,18 @@ export const AdminMlPage: React.FC = () => {
     setInferring(true);
     setError(null);
     try {
+      const ax = Number(accelX) || 0.18;
+      const ay = Number(accelY) || 0.12;
+      const az = Number(accelZ) || 9.81;
       const res = await inferenciaTelemetriaMl(token, {
-        Latitud: Number(lat),
-        Longitud: Number(lon),
-        VelocidadKmh: Number(vel),
-        AceleracionMs2: Number(acel),
-        GiroscopioRadS: Number(giro),
+        ViajeId: viajeId.trim() || 'viaje-admin-probe-01',
+        RutaId: rutaId.trim() || '0121f5be-69c1-5b5c-b113-4207db7409eb',
+        IntervaloMuestreoMs: 200,
+        Muestras: [
+          { TimestampRelativoMs: 0, AccelX: ax, AccelY: ay, AccelZ: az },
+          { TimestampRelativoMs: 200, AccelX: ax * 1.1, AccelY: ay * 0.9, AccelZ: az },
+          { TimestampRelativoMs: 400, AccelX: ax * 0.95, AccelY: ay * 1.05, AccelZ: az },
+        ],
       });
       setInferencia(res);
     } catch (cause) {
@@ -177,42 +183,42 @@ export const AdminMlPage: React.FC = () => {
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <label className="text-[11px] text-neutral-400">
-            Latitud
+            Viaje ID
             <input
-              value={lat}
-              onChange={(e) => setLat(e.target.value)}
+              value={viajeId}
+              onChange={(e) => setViajeId(e.target.value)}
               className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-white"
             />
           </label>
           <label className="text-[11px] text-neutral-400">
-            Longitud
+            Ruta ID
             <input
-              value={lon}
-              onChange={(e) => setLon(e.target.value)}
+              value={rutaId}
+              onChange={(e) => setRutaId(e.target.value)}
               className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-white"
             />
           </label>
           <label className="text-[11px] text-neutral-400">
-            Velocidad (km/h)
+            AccelX (m/s²)
             <input
-              value={vel}
-              onChange={(e) => setVel(e.target.value)}
+              value={accelX}
+              onChange={(e) => setAccelX(e.target.value)}
               className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-white"
             />
           </label>
           <label className="text-[11px] text-neutral-400">
-            Aceleración (m/s²)
+            AccelY (m/s²)
             <input
-              value={acel}
-              onChange={(e) => setAcel(e.target.value)}
+              value={accelY}
+              onChange={(e) => setAccelY(e.target.value)}
               className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-white"
             />
           </label>
           <label className="text-[11px] text-neutral-400">
-            Giroscopio (rad/s)
+            AccelZ (m/s²)
             <input
-              value={giro}
-              onChange={(e) => setGiro(e.target.value)}
+              value={accelZ}
+              onChange={(e) => setAccelZ(e.target.value)}
               className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-2.5 py-1.5 text-xs text-white"
             />
           </label>
@@ -222,15 +228,17 @@ export const AdminMlPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-100">
             <Activity className="h-4 w-4 text-emerald-400" aria-hidden="true" />
             <span>
-              Modo: <strong>{inferencia.ModoDetectado}</strong>
+              Clasificación: <strong>{inferencia.Clasificacion}</strong>
             </span>
             <span>
               Confianza: <strong>{(inferencia.Confianza * 100).toFixed(1)}%</strong>
             </span>
             <span>
-              Posible parada: <strong>{inferencia.EsPosibleParada ? 'Sí' : 'No'}</strong>
+              Severidad: <strong>{inferencia.Severidad}</strong>
             </span>
-            <span className="text-neutral-300">({inferencia.ModeloUsado})</span>
+            <span className="text-neutral-300">
+              ({inferencia.TotalMuestrasProcesadas} muestras · {inferencia.ProcesadoEnMs} ms)
+            </span>
           </div>
         )}
       </form>
