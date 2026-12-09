@@ -32,8 +32,10 @@ export function initAnalyticsIfConsented(measurementId: string, hasConsent: bool
 
   window.dataLayer = window.dataLayer || [];
   if (!window.gtag) {
-    window.gtag = function gtagProxy(...args: unknown[]) {
-      window.dataLayer?.push(args);
+    window.gtag = function gtagProxy() {
+      // gtag.js requiere el objeto `arguments` nativo en dataLayer, no un Array.
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer?.push(arguments);
     };
   }
 
