@@ -22,6 +22,7 @@ import type { RutaDetalle } from '../../core/models/adminResources';
 import { AdminPageHeader, LiveDataBadge } from './AdminPageHeader';
 import { useAdminResource } from './useAdminResource';
 import { CoordinateMap } from '../../shared/components/CoordinateMap';
+import { RouteBuilderMap } from '../../shared/components/RouteBuilderMap';
 import type {
   FormFieldDef,
   FormValues,
@@ -67,6 +68,7 @@ interface ResourceFormModalProps {
   initialValues: FormValues;
   submitLabel: string;
   validate?: (values: FormValues) => Record<string, string>;
+  enableRouteMapPicker?: boolean;
   onCancel: () => void;
   onSubmit: (values: FormValues) => Promise<void>;
 }
@@ -77,6 +79,7 @@ const ResourceFormModal: React.FC<ResourceFormModalProps> = ({
   initialValues,
   submitLabel,
   validate,
+  enableRouteMapPicker = false,
   onCancel,
   onSubmit,
 }) => {
@@ -143,6 +146,22 @@ const ResourceFormModal: React.FC<ResourceFormModalProps> = ({
             <div role="alert" className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
               {submitError}
             </div>
+          )}
+
+          {enableRouteMapPicker && (
+            <RouteBuilderMap
+              values={values}
+              onUpdateFields={(updates) => {
+                setValues((prev) => ({ ...prev, ...updates }));
+                setErrors((prev) => {
+                  const next = { ...prev };
+                  for (const key of Object.keys(updates)) {
+                    delete next[key];
+                  }
+                  return next;
+                });
+              }}
+            />
           )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -784,6 +803,7 @@ export function AdminResourcePage<T>({ config }: AdminResourcePageProps<T>): Rea
           initialValues={editingItem ? config.toForm?.(editingItem) ?? emptyForm : emptyForm}
           submitLabel={editingItem ? 'Guardar cambios' : 'Crear'}
           validate={config.validate}
+          enableRouteMapPicker={config.key === 'rutas' && !editingItem}
           onCancel={closeForm}
           onSubmit={handleSubmit}
         />
