@@ -22,7 +22,11 @@ import type { RutaDetalle } from '../../core/models/adminResources';
 import { AdminPageHeader, LiveDataBadge } from './AdminPageHeader';
 import { useAdminResource } from './useAdminResource';
 import { CoordinateMap } from '../../shared/components/CoordinateMap';
-import { RouteBuilderMap } from '../../shared/components/RouteBuilderMap';
+import {
+  parseIntermediateStops,
+  RouteBuilderMap,
+  type IntermediateStopDraft,
+} from '../../shared/components/RouteBuilderMap';
 import type {
   FormFieldDef,
   FormValues,
@@ -125,7 +129,9 @@ const ResourceFormModal: React.FC<ResourceFormModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="resource-form-title"
-        className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#14171e] shadow-2xl"
+        className={`w-full rounded-2xl border border-white/10 bg-[#14171e] shadow-2xl ${
+          enableRouteMapPicker ? 'max-w-6xl' : 'max-w-2xl'
+        }`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
           <h2 id="resource-form-title" className="text-sm font-bold text-white">
@@ -141,30 +147,34 @@ const ResourceFormModal: React.FC<ResourceFormModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="max-h-[70vh] overflow-y-auto px-5 py-4">
+        <form onSubmit={handleSubmit} noValidate className={enableRouteMapPicker ? 'px-5 py-4' : 'max-h-[70vh] overflow-y-auto px-5 py-4'}>
           {submitError && (
             <div role="alert" className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
               {submitError}
             </div>
           )}
 
-          {enableRouteMapPicker && (
-            <RouteBuilderMap
-              values={values}
-              onUpdateFields={(updates) => {
-                setValues((prev) => ({ ...prev, ...updates }));
-                setErrors((prev) => {
-                  const next = { ...prev };
-                  for (const key of Object.keys(updates)) {
-                    delete next[key];
-                  }
-                  return next;
-                });
-              }}
-            />
-          )}
+          <div className={enableRouteMapPicker ? 'grid grid-cols-1 gap-5 lg:grid-cols-12' : ''}>
+            {enableRouteMapPicker && (
+              <div className="lg:col-span-6">
+                <RouteBuilderMap
+                  values={values}
+                  onUpdateFields={(updates) => {
+                    setValues((prev) => ({ ...prev, ...updates }));
+                    setErrors((prev) => {
+                      const next = { ...prev };
+                      for (const key of Object.keys(updates)) {
+                        delete next[key];
+                      }
+                      return next;
+                    });
+                  }}
+                />
+              </div>
+            )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className={enableRouteMapPicker ? 'max-h-[64vh] overflow-y-auto pr-1 lg:col-span-6' : ''}>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {fields.map((field) => {
               const value = values[field.name] ?? '';
               const isWide = field.type === 'textarea';
@@ -242,6 +252,120 @@ const ResourceFormModal: React.FC<ResourceFormModalProps> = ({
                 </div>
               );
             })}
+              </div>
+
+              {enableRouteMapPicker && (() => {
+                const extras = parseIntermediateStops(values.paradasIntermediasJson);
+                const updateExtras = (next: IntermediateStopDraft[]) => {
+                  setField('paradasIntermediasJson', JSON.stringify(next));
+                };
+                return (
+                  <div className="mt-4 rounded-xl border border-white/10 bg-[#0d0f12] p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[11px] font-bold text-white">
+                          Paradas intermedias ({extras.length})
+                        </p>
+                        <p className="text-[10px] text-neutral-400">
+                          Agrega paradas en orden o haz clic en el mapa para trazarlas.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateExtras([
+                            ...extras,
+                            { nombre: '', latitud: '', longitud: '' },
+                          ])
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-white transition hover:border-[#cf1b1b]/50 hover:bg-[#cf1b1b]/20"
+                      >
+                        <Plus className="h-3 w-3" aria-hidden="true" />
+                        Agregar parada
+                      </button>
+                    </div>
+
+                    {extras.length > 0 && (
+                      <div className="mt-3 space-y-2.5">
+                        {extras.map((stop, idx) => (
+                          <div
+                            key={idx}
+                            className="grid grid-cols-1 gap-2 rounded-lg border border-white/10 bg-[#14171e] p-2.5 sm:grid-cols-12"
+                          >
+                            <div className="sm:col-span-5">
+                              <label className="mb-1 block text-[10px] font-semibold text-neutral-400">
+                                Nombre parada #{idx + 1}
+                              </label>
+                              <input
+                                type="text"
+                                value={stop.nombre}
+                                placeholder="Ej. Central Tula"
+                                onChange={(e) => {
+                                  const next = [...extras];
+                                  next[idx] = { ...stop, nombre: e.target.value };
+                                  updateExtras(next);
+                                }}
+                                className="w-full rounded-lg border border-white/10 bg-[#0d0f12] px-2.5 py-1.5 text-xs text-neutral-100 focus:border-[#cf1b1b]/50 focus:outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-3">
+                              <label className="mb-1 block text-[10px] font-semibold text-neutral-400">
+                                Latitud
+                              </label>
+                              <input
+                                type="number"
+                                step="any"
+                                value={stop.latitud}
+                                placeholder="20.0521"
+                                onChange={(e) => {
+                                  const next = [...extras];
+                                  next[idx] = { ...stop, latitud: e.target.value };
+                                  updateExtras(next);
+                                }}
+                                className="w-full rounded-lg border border-white/10 bg-[#0d0f12] px-2.5 py-1.5 text-xs text-neutral-100 focus:border-[#cf1b1b]/50 focus:outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-3">
+                              <label className="mb-1 block text-[10px] font-semibold text-neutral-400">
+                                Longitud
+                              </label>
+                              <input
+                                type="number"
+                                step="any"
+                                value={stop.longitud}
+                                placeholder="-99.3440"
+                                onChange={(e) => {
+                                  const next = [...extras];
+                                  next[idx] = { ...stop, longitud: e.target.value };
+                                  updateExtras(next);
+                                }}
+                                className="w-full rounded-lg border border-white/10 bg-[#0d0f12] px-2.5 py-1.5 text-xs text-neutral-100 focus:border-[#cf1b1b]/50 focus:outline-none"
+                              />
+                            </div>
+                            <div className="flex items-end justify-end sm:col-span-1">
+                              <button
+                                type="button"
+                                aria-label={`Quitar parada ${idx + 1}`}
+                                onClick={() => updateExtras(extras.filter((_, i) => i !== idx))}
+                                className="rounded-lg border border-rose-500/30 p-1.5 text-rose-300 transition hover:bg-rose-500/15"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {errors.paradasIntermediasJson && (
+                      <p className="mt-2 text-[10px] font-semibold text-rose-300">
+                        {errors.paradasIntermediasJson}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
           </div>
 
           <div className="mt-5 flex items-center justify-end gap-2 border-t border-white/10 pt-4">

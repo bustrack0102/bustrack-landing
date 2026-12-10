@@ -393,13 +393,6 @@ export const rutasResource: ResourceConfig<RutaCatalogoItem> = {
     { name: 'paradaDestino', label: 'Parada destino', type: 'text', required: true },
     { name: 'destinoLatitud', label: 'Latitud destino', type: 'number', step: 'any', required: true, placeholder: '20.0890' },
     { name: 'destinoLongitud', label: 'Longitud destino', type: 'number', step: 'any', required: true, placeholder: '-99.3605' },
-    {
-      name: 'paradasIntermedias',
-      label: 'Paradas intermedias (opcional)',
-      type: 'textarea',
-      placeholder: 'Nombre, Latitud, Longitud (una por línea)',
-      help: 'Ejemplo: Central Tula, 20.0521, -99.3440',
-    },
     { name: 'primerHorario', label: 'Primer horario', type: 'text', placeholder: '06:00' },
     { name: 'ultimoHorario', label: 'Último horario', type: 'text', placeholder: '22:00' },
     { name: 'frecuenciaMinutos', label: 'Frecuencia (min)', type: 'number', defaultValue: '15' },
@@ -420,7 +413,7 @@ export const rutasResource: ResourceConfig<RutaCatalogoItem> = {
     paradaDestino: '',
     destinoLatitud: '',
     destinoLongitud: '',
-    paradasIntermedias: '',
+    paradasIntermediasJson: '[]',
     primerHorario: '',
     ultimoHorario: '',
     frecuenciaMinutos: '15',
@@ -457,20 +450,21 @@ export const rutasResource: ResourceConfig<RutaCatalogoItem> = {
     if (!numberInRange(values.destinoLongitud, -180, 180)) {
       errors.destinoLongitud = 'Longitud destino inválida (-180 a 180).';
     }
-    const extraLines = (values.paradasIntermedias ?? '')
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    for (const line of extraLines) {
-      const parts = line.split(',').map((p) => p.trim());
+    let parsedExtras: Array<{ nombre?: string; latitud?: string; longitud?: string }> = [];
+    try {
+      const raw = JSON.parse(values.paradasIntermediasJson || '[]');
+      if (Array.isArray(raw)) parsedExtras = raw;
+    } catch {
+      errors.paradasIntermediasJson = 'Formato inválido en paradas intermedias.';
+    }
+    for (let i = 0; i < parsedExtras.length; i += 1) {
+      const item = parsedExtras[i];
       if (
-        parts.length !== 3 ||
-        !parts[0] ||
-        !numberInRange(parts[1], -90, 90) ||
-        !numberInRange(parts[2], -180, 180)
+        !item?.nombre?.trim() ||
+        !numberInRange(String(item.latitud ?? ''), -90, 90) ||
+        !numberInRange(String(item.longitud ?? ''), -180, 180)
       ) {
-        errors.paradasIntermedias =
-          'Cada parada intermedia debe tener formato: Nombre, Latitud, Longitud.';
+        errors.paradasIntermediasJson = `Completa nombre, latitud (-90 a 90) y longitud (-180 a 180) en la parada intermedia #${i + 1}.`;
         break;
       }
     }
@@ -485,16 +479,18 @@ export const rutasResource: ResourceConfig<RutaCatalogoItem> = {
         terminal: true,
       },
     ];
-    const extraLines = (values.paradasIntermedias ?? '')
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    for (const line of extraLines) {
-      const [nombre, lat, lon] = line.split(',').map((p) => p.trim());
+    let parsedExtras: Array<{ nombre?: string; latitud?: string; longitud?: string }> = [];
+    try {
+      const raw = JSON.parse(values.paradasIntermediasJson || '[]');
+      if (Array.isArray(raw)) parsedExtras = raw;
+    } catch {
+      parsedExtras = [];
+    }
+    for (const item of parsedExtras) {
       stopsToCreate.push({
-        nombre,
-        lat: toNumber(lat),
-        lon: toNumber(lon),
+        nombre: String(item.nombre ?? '').trim(),
+        lat: toNumber(String(item.latitud ?? '0')),
+        lon: toNumber(String(item.longitud ?? '0')),
         terminal: false,
       });
     }

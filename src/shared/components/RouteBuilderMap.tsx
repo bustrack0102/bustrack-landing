@@ -3,6 +3,27 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { MapPin, RotateCcw } from 'lucide-react';
 
+export interface IntermediateStopDraft {
+  nombre: string;
+  latitud: string;
+  longitud: string;
+}
+
+export function parseIntermediateStops(raw: string | undefined): IntermediateStopDraft[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item) => ({
+      nombre: typeof item?.nombre === 'string' ? item.nombre : '',
+      latitud: typeof item?.latitud === 'string' ? item.latitud : String(item?.latitud ?? ''),
+      longitud: typeof item?.longitud === 'string' ? item.longitud : String(item?.longitud ?? ''),
+    }));
+  } catch {
+    return [];
+  }
+}
+
 interface RouteBuilderMapProps {
   values: Record<string, string>;
   onUpdateFields: (updates: Record<string, string>) => void;
@@ -39,18 +60,12 @@ export const RouteBuilderMap: React.FC<RouteBuilderMapProps> = ({ values, onUpda
       list.push({ label: values.paradaOrigen?.trim() || 'Origen', lat: oLat, lon: oLon });
     }
 
-    const lines = (values.paradasIntermedias ?? '')
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    lines.forEach((line, idx) => {
-      const parts = line.split(',').map((p) => p.trim());
-      if (parts.length === 3) {
-        const lat = parseCoord(parts[1], -90, 90);
-        const lon = parseCoord(parts[2], -180, 180);
-        if (lat !== null && lon !== null) {
-          list.push({ label: parts[0] || `Parada ${idx + 2}`, lat, lon });
-        }
+    const extras = parseIntermediateStops(values.paradasIntermediasJson);
+    extras.forEach((stop, idx) => {
+      const lat = parseCoord(stop.latitud, -90, 90);
+      const lon = parseCoord(stop.longitud, -180, 180);
+      if (lat !== null && lon !== null) {
+        list.push({ label: stop.nombre.trim() || `Parada ${idx + 2}`, lat, lon });
       }
     });
 
@@ -64,7 +79,7 @@ export const RouteBuilderMap: React.FC<RouteBuilderMapProps> = ({ values, onUpda
     values.origenLatitud,
     values.origenLongitud,
     values.paradaOrigen,
-    values.paradasIntermedias,
+    values.paradasIntermediasJson,
     values.destinoLatitud,
     values.destinoLongitud,
     values.paradaDestino,
@@ -117,16 +132,19 @@ export const RouteBuilderMap: React.FC<RouteBuilderMapProps> = ({ values, onUpda
         return;
       }
 
-      const existingLines = (current.paradasIntermedias ?? '')
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
-      const prevDestName = current.paradaDestino?.trim() || `Parada ${existingLines.length + 2}`;
-      const prevDestLine = `${prevDestName}, ${current.destinoLatitud}, ${current.destinoLongitud}`;
-      const nextIntermediates = [...existingLines, prevDestLine].join('\n');
+      const extras = parseIntermediateStops(current.paradasIntermediasJson);
+      const prevDestName = current.paradaDestino?.trim() || `Parada ${extras.length + 2}`;
+      const nextExtras: IntermediateStopDraft[] = [
+        ...extras,
+        {
+          nombre: prevDestName,
+          latitud: current.destinoLatitud,
+          longitud: current.destinoLongitud,
+        },
+      ];
 
       update({
-        paradasIntermedias: nextIntermediates,
+        paradasIntermediasJson: JSON.stringify(nextExtras),
         destinoLatitud: lat,
         destinoLongitud: lon,
       });
@@ -178,29 +196,29 @@ export const RouteBuilderMap: React.FC<RouteBuilderMapProps> = ({ values, onUpda
       origenLongitud: '',
       destinoLatitud: '',
       destinoLongitud: '',
-      paradasIntermedias: '',
+      paradasIntermediasJson: '[]',
     });
   };
 
   return (
-    <div className="mb-4 overflow-hidden rounded-xl border border-white/10 bg-[#0d0f12]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
+    <div className="flex h-full flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0d0f12]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3.5 py-2.5">
         <div className="flex items-center gap-2 text-[11px] text-neutral-300">
-          <MapPin className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
           <span>
-            Haz clic en el mapa para trazar el camino (<strong>Origen → Intermedias → Destino</strong>) o escribe las coordenadas abajo.
+            Vista previa en tiempo real · Haz clic en el mapa o edita los campos.
           </span>
         </div>
         <button
           type="button"
           onClick={clearPoints}
-          className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] font-semibold text-neutral-300 transition hover:border-white/20 hover:text-white"
+          className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-[10px] font-semibold text-neutral-300 transition hover:border-white/20 hover:text-white"
         >
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
-          Limpiar puntos ({points.length})
+          Limpiar ({points.length})
         </button>
       </div>
-      <div ref={containerRef} className="h-56 w-full cursor-crosshair bg-[#0b0e14]" />
+      <div ref={containerRef} className="min-h-[380px] flex-1 cursor-crosshair bg-[#0b0e14]" />
     </div>
   );
 };
