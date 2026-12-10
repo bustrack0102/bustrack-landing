@@ -674,14 +674,22 @@ export function AdminResourcePage<T>({ config }: AdminResourcePageProps<T>): Rea
               </thead>
               <tbody className="divide-y divide-white/5">
                 {data.items.map((item) => (
-                  <tr key={config.idOf(item)} className="text-neutral-300">
+                  <tr
+                    key={config.idOf(item)}
+                    onClick={config.key === 'rutas' ? () => openRutaDetail(config.idOf(item)) : undefined}
+                    className={
+                      config.key === 'rutas'
+                        ? 'cursor-pointer text-neutral-300 transition hover:bg-white/[0.04]'
+                        : 'text-neutral-300'
+                    }
+                  >
                     {config.columns.map((column) => (
                       <td key={column.key} className={`px-5 py-3 text-xs ${column.className ?? ''}`}>
                         {column.render(item)}
                       </td>
                     ))}
                     {showActions && (
-                      <td className="px-5 py-3 text-right">
+                      <td className="px-5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex items-center gap-1.5">
                           {config.key === 'rutas' && (
                             <button
@@ -861,6 +869,7 @@ export function AdminResourcePage<T>({ config }: AdminResourcePageProps<T>): Rea
                 {(rutaDetalle.ParadasEnOrden?.length ?? 0) > 0 && (
                   <CoordinateMap
                     title="Recorrido en Google Maps"
+                    routeMode
                     points={rutaDetalle.ParadasEnOrden.map((p) => ({
                       id: p.ParadaId,
                       label: `${p.Orden}. ${p.Nombre}`,

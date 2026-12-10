@@ -7,6 +7,7 @@ interface CoordinateMapProps {
   description?: string;
   points: MapPoint[];
   emptyLabel?: string;
+  routeMode?: boolean;
 }
 
 export const CoordinateMap: React.FC<CoordinateMapProps> = ({
@@ -14,8 +15,10 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
   description,
   points,
   emptyLabel,
+  routeMode = false,
 }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focusPoint, setFocusPoint] = useState(false);
   const [zoom, setZoom] = useState(14);
 
   const validPoints = useMemo(
@@ -30,6 +33,7 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
   );
 
   useEffect(() => {
+    setFocusPoint(false);
     if (validPoints.length === 0) {
       setSelectedId(null);
       return;
@@ -62,8 +66,35 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
 
   const latFixed = selected.latitude.toFixed(6);
   const lonFixed = selected.longitude.toFixed(6);
-  const embedUrl = `https://maps.google.com/maps?q=${latFixed},${lonFixed}&z=${zoom}&output=embed`;
-  const externalUrl = `https://www.google.com/maps/search/?api=1&query=${latFixed},${lonFixed}`;
+  const isRouteView = routeMode && !focusPoint && validPoints.length >= 2;
+
+  const sampledIntermediates = useMemo(() => {
+    if (validPoints.length <= 2) return [];
+    const middle = validPoints.slice(1, -1);
+    if (middle.length <= 10) return middle;
+    const step = (middle.length - 1) / 9;
+    return Array.from({ length: 10 }, (_, idx) => middle[Math.round(idx * step)]);
+  }, [validPoints]);
+
+  const origin = validPoints[0];
+  const destination = validPoints[validPoints.length - 1];
+  const daddrStops = [...sampledIntermediates, destination]
+    .map((p) => `${p.latitude.toFixed(6)},${p.longitude.toFixed(6)}`)
+    .join('+to:');
+
+  const embedUrl = isRouteView
+    ? `https://maps.google.com/maps?saddr=${origin.latitude.toFixed(6)},${origin.longitude.toFixed(6)}&daddr=${daddrStops}&z=${zoom}&output=embed`
+    : `https://maps.google.com/maps?q=${latFixed},${lonFixed}&z=${zoom}&output=embed`;
+
+  const externalUrl = isRouteView
+    ? `https://www.google.com/maps/dir/?api=1&origin=${origin.latitude.toFixed(6)},${origin.longitude.toFixed(6)}&destination=${destination.latitude.toFixed(6)},${destination.longitude.toFixed(6)}${
+        sampledIntermediates.length > 0
+          ? `&waypoints=${sampledIntermediates
+              .map((p) => `${p.latitude.toFixed(6)},${p.longitude.toFixed(6)}`)
+              .join('|')}`
+          : ''
+      }`
+    : `https://www.google.com/maps/search/?api=1&query=${latFixed},${lonFixed}`;
 
   return (
     <section
@@ -76,7 +107,7 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
             <MapPin className="h-4 w-4 text-rose-400" aria-hidden="true" />
             <h2 className="text-sm font-bold text-white">{title}</h2>
             <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-              Google Maps · {validPoints.length} ubicaciones
+              {routeMode ? `Google Maps · Recorrido (${validPoints.length} paradas)` : `Google Maps · ${validPoints.length} ubicaciones`}
             </span>
           </div>
           {description && <p className="mt-1 text-xs text-neutral-400">{description}</p>}
@@ -137,26 +168,44 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
 
         <div className="flex flex-col border-t border-white/10 bg-[#0d1016] lg:border-l lg:border-t-0">
           <div className="border-b border-white/10 px-4 py-3">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
-              Ubicación seleccionada
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                {isRouteView ? 'Recorrido completo' : 'Ubicación seleccionada'}
+              </p>
+              {routeMode && focusPoint && validPoints.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => setFocusPoint(false)}
+                  className="text-[10px] font-semibold text-sky-400 hover:text-sky-300"
+                >
+                  Ver recorrido completo
+                </button>
+              )}
+            </div>
+            <p className="mt-1 truncate text-xs font-bold text-white">
+              {isRouteView ? `${origin.label} → ${destination.label}` : selected.label}
             </p>
-            <p className="mt-1 truncate text-xs font-bold text-white">{selected.label}</p>
-            {selected.detail && (
+            {!isRouteView && selected.detail && (
               <p className="truncate text-[11px] text-neutral-400">{selected.detail}</p>
             )}
             <p className="mt-1 font-mono text-[11px] text-rose-300">
-              {latFixed}, {lonFixed}
+              {isRouteView
+                ? `${validPoints.length} paradas en orden`
+                : `${latFixed}, ${lonFixed}`}
             </p>
           </div>
 
           <ul className="max-h-56 divide-y divide-white/5 overflow-y-auto">
             {validPoints.map((point) => {
-              const isSelected = point.id === selected.id;
+              const isSelected = !isRouteView && point.id === selected.id;
               return (
                 <li key={point.id}>
                   <button
                     type="button"
-                    onClick={() => setSelectedId(point.id)}
+                    onClick={() => {
+                      setSelectedId(point.id);
+                      if (routeMode) setFocusPoint(true);
+                    }}
                     className={`flex w-full items-start justify-between gap-2 px-4 py-2.5 text-left transition ${
                       isSelected
                         ? 'bg-[#cf1b1b]/15 text-white'
