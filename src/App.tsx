@@ -76,6 +76,7 @@ export const AppRoutes: React.FC = () => {
                       );
                     return <Route key={section.key} path={section.path} element={element} />;
                   })}
+                <Route path="paradas" element={<AdminConnectedResourcePage resourceKey="paradas" />} />
                 <Route path="*" element={<AdminNotFoundPage />} />
               </Route>
             </Routes>

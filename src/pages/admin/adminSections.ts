@@ -8,7 +8,6 @@ import {
   Cpu,
   Flag,
   LayoutDashboard,
-  MapPin,
   Route,
   Server,
   Settings,
