@@ -22,6 +22,10 @@ const server = http.createServer((req, res) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 
   const urlPath = (req.url || '/').split('?')[0];
 
@@ -39,9 +43,13 @@ const server = http.createServer((req, res) => {
   }
 
   const safePath = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, '');
-  let filePath = path.join(DIST_DIR, safePath);
+  const filePath = path.resolve(DIST_DIR, `.${safePath}`);
 
-  if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+  if (
+    (filePath === DIST_DIR || filePath.startsWith(DIST_DIR + path.sep)) &&
+    fs.existsSync(filePath) &&
+    fs.statSync(filePath).isFile()
+  ) {
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
     res.writeHead(200, { 'Content-Type': contentType });

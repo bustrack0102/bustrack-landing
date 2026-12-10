@@ -116,9 +116,15 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
         fillOpacity: 0.95,
       }).addTo(map);
 
-      marker.bindPopup(
-        `<strong>${index + 1}. ${point.label}</strong><br/>${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`
+      const popupEl = document.createElement('div');
+      const strongEl = document.createElement('strong');
+      strongEl.textContent = `${index + 1}. ${point.label}`;
+      popupEl.appendChild(strongEl);
+      popupEl.appendChild(document.createElement('br'));
+      popupEl.appendChild(
+        document.createTextNode(`${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`)
       );
+      marker.bindPopup(popupEl);
       marker.on('click', () => {
         setSelectedId(point.id);
         setFocusPoint(true);
