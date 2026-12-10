@@ -796,7 +796,7 @@ export function AdminResourcePage<T>({ config }: AdminResourcePageProps<T>): Rea
           aria-label="Detalle de ruta"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-[#12151c] p-6 shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-white/10 bg-[#12151c] p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
               <div>
                 <h3 className="text-base font-bold text-white">
@@ -868,11 +868,11 @@ export function AdminResourcePage<T>({ config }: AdminResourcePageProps<T>): Rea
 
                 {(rutaDetalle.ParadasEnOrden?.length ?? 0) > 0 && (
                   <CoordinateMap
-                    title="Recorrido en Google Maps"
+                    title="Recorrido en el mapa"
                     routeMode
                     points={rutaDetalle.ParadasEnOrden.map((p) => ({
                       id: p.ParadaId,
-                      label: `${p.Orden}. ${p.Nombre}`,
+                      label: p.Nombre,
                       latitude: p.Latitud,
                       longitude: p.Longitud,
                     }))}

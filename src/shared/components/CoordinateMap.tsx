@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { ExternalLink, MapPin, Minus, Plus, RotateCcw } from 'lucide-react';
 import type { MapPoint } from '../../pages/admin/adminResourceTypes';
 
@@ -20,6 +22,10 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusPoint, setFocusPoint] = useState(false);
   const [zoom, setZoom] = useState(14);
+  const leafletContainerRef = useRef<HTMLDivElement | null>(null);
+  const leafletMapRef = useRef<L.Map | null>(null);
+  const markerMapRef = useRef<Map<string, L.CircleMarker>>(new Map());
+  const boundsRef = useRef<L.LatLngBounds | null>(null);
 
   const validPoints = useMemo(
     () =>
@@ -46,9 +52,98 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
   const selected =
     validPoints.find((point) => point.id === selectedId) ?? validPoints[0] ?? null;
 
-  const zoomIn = () => setZoom((current) => Math.min(18, current + 1));
-  const zoomOut = () => setZoom((current) => Math.max(9, current - 1));
-  const resetZoom = () => setZoom(14);
+  const zoomIn = () => {
+    if (routeMode && leafletMapRef.current) {
+      leafletMapRef.current.zoomIn();
+      return;
+    }
+    setZoom((current) => Math.min(18, current + 1));
+  };
+  const zoomOut = () => {
+    if (routeMode && leafletMapRef.current) {
+      leafletMapRef.current.zoomOut();
+      return;
+    }
+    setZoom((current) => Math.max(9, current - 1));
+  };
+  const resetZoom = () => {
+    if (routeMode && leafletMapRef.current && boundsRef.current) {
+      setFocusPoint(false);
+      leafletMapRef.current.fitBounds(boundsRef.current, { padding: [28, 28] });
+      return;
+    }
+    setZoom(14);
+  };
+
+  useEffect(() => {
+    if (!routeMode || validPoints.length === 0) return;
+    if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) return;
+    const container = leafletContainerRef.current;
+    if (!container) return;
+
+    if (leafletMapRef.current) {
+      leafletMapRef.current.remove();
+      leafletMapRef.current = null;
+    }
+
+    const map = L.map(container, { zoomControl: false });
+    leafletMapRef.current = map;
+    markerMapRef.current.clear();
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap',
+      maxZoom: 19,
+    }).addTo(map);
+
+    const latLngs: L.LatLngExpression[] = validPoints.map((p) => [p.latitude, p.longitude]);
+    if (latLngs.length >= 2) {
+      L.polyline(latLngs, { color: '#ef4444', weight: 4, opacity: 0.9 }).addTo(map);
+    }
+
+    validPoints.forEach((point, index) => {
+      const isFirst = index === 0;
+      const isLast = index === validPoints.length - 1;
+      const fillColor = isFirst ? '#10b981' : isLast ? '#cf1b1b' : '#38bdf8';
+      const marker = L.circleMarker([point.latitude, point.longitude], {
+        radius: isFirst || isLast ? 8 : 6,
+        color: '#ffffff',
+        weight: 2,
+        fillColor,
+        fillOpacity: 0.95,
+      }).addTo(map);
+
+      marker.bindPopup(
+        `<strong>${index + 1}. ${point.label}</strong><br/>${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`
+      );
+      marker.on('click', () => {
+        setSelectedId(point.id);
+        setFocusPoint(true);
+      });
+      markerMapRef.current.set(point.id, marker);
+    });
+
+    const bounds = L.latLngBounds(latLngs);
+    boundsRef.current = bounds;
+    map.fitBounds(bounds, { padding: [28, 28] });
+
+    return () => {
+      map.remove();
+      leafletMapRef.current = null;
+      markerMapRef.current.clear();
+    };
+  }, [routeMode, validPoints]);
+
+  useEffect(() => {
+    if (!routeMode || !leafletMapRef.current) return;
+    if (!focusPoint && boundsRef.current) {
+      leafletMapRef.current.fitBounds(boundsRef.current, { padding: [28, 28] });
+      return;
+    }
+    if (focusPoint && selected) {
+      leafletMapRef.current.setView([selected.latitude, selected.longitude], 16, { animate: true });
+      markerMapRef.current.get(selected.id)?.openPopup();
+    }
+  }, [routeMode, focusPoint, selected]);
 
   if (validPoints.length === 0 || !selected) {
     return (
@@ -157,13 +252,21 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-3">
         <div className={routeMode ? 'relative h-80 bg-[#0b0e14] lg:col-span-2 lg:h-96' : 'relative h-72 bg-[#0b0e14] lg:col-span-2 lg:h-80'}>
-          <iframe
-            title={`Mapa de Google Maps: ${selected.label}`}
-            src={embedUrl}
-            className="h-full w-full border-0"
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-          />
+          {routeMode ? (
+            <div
+              ref={leafletContainerRef}
+              aria-label={`Mapa de recorrido: ${title}`}
+              className="h-full w-full"
+            />
+          ) : (
+            <iframe
+              title={`Mapa de Google Maps: ${selected.label}`}
+              src={embedUrl}
+              className="h-full w-full border-0"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          )}
         </div>
 
         <div className="flex flex-col border-t border-white/10 bg-[#0d1016] lg:border-l lg:border-t-0">
