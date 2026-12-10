@@ -41,6 +41,9 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
 
   useEffect(() => {
     setFocusPoint(false);
+  }, [validPoints]);
+
+  useEffect(() => {
     if (validPoints.length === 0) {
       setSelectedId(null);
       return;
