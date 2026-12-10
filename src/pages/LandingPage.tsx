@@ -831,7 +831,7 @@ export const LandingPage: React.FC = () => {
                 Fátima Ximena García González · Diego Parra Cruz · José de Jesús López Islas · Melanie Joliee Bonilla Domínguez
               </span>
             </div>
-            <div className="flex items-center gap-4 shrink-0">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <a
                 href="https://www.facebook.com/share/1CfjGyzDY8/"
                 target="_blank"
@@ -918,16 +918,16 @@ export const LandingPage: React.FC = () => {
       <header className="sticky top-0 z-40 border-b border-neutral-800 bg-[#0c0e12]/90 backdrop-blur-md">
         <nav
           aria-label="Navegación principal"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4"
+          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-14 py-2 flex flex-wrap items-center justify-between gap-2"
         >
           <button
             type="button"
             onClick={() => setShowInteractive(false)}
-            className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white transition"
+            className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white transition"
           >
             <span>← Volver a vista sin scroll</span>
           </button>
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
             <a
               href="https://www.facebook.com/share/1CfjGyzDY8/"
               target="_blank"
@@ -938,7 +938,7 @@ export const LandingPage: React.FC = () => {
               <svg className="h-3.5 w-3.5 fill-current text-[#1877F2]" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M22 12.07C22 6.49 17.52 2 12 2S2 6.49 2 12.07c0 5.02 3.66 9.18 8.44 9.93v-7.03H7.9v-2.9h2.54V9.85c0-2.51 1.49-3.9 3.78-3.9 1.1 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56v1.88h2.78l-.44 2.9h-2.34V22c4.78-.75 8.44-4.91 8.44-9.93z" />
               </svg>
-              <span>Facebook</span>
+              <span className="hidden sm:inline">Facebook</span>
             </a>
             <a
               href="https://www.instagram.com/bustrack0102/"
@@ -952,7 +952,7 @@ export const LandingPage: React.FC = () => {
                 <circle cx="12" cy="12" r="4" />
                 <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
               </svg>
-              <span>Instagram</span>
+              <span className="hidden sm:inline">Instagram</span>
             </a>
             <a
               href="https://www.youtube.com/channel/UC26CIPVIMoC6_vMuQS6QdLw"
@@ -964,7 +964,7 @@ export const LandingPage: React.FC = () => {
               <svg className="h-3.5 w-3.5 text-[#FF0000]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M21.8 8.001a2.75 2.75 0 0 0-1.94-1.95C18.15 5.6 12 5.6 12 5.6s-6.15 0-7.86.45A2.75 2.75 0 0 0 2.2 8.001C1.75 9.72 1.75 12 1.75 12s0 2.28.45 3.999a2.75 2.75 0 0 0 1.94 1.95C5.85 18.4 12 18.4 12 18.4s6.15 0 7.86-.451a2.75 2.75 0 0 0 1.94-1.95C22.25 14.28 22.25 12 22.25 12s0-2.28-.45-3.999ZM9.75 15.02V8.98L15.2 12l-5.45 3.02Z" />
               </svg>
-              <span>YouTube</span>
+              <span className="hidden sm:inline">YouTube</span>
             </a>
             <Link to="/privacidad" className="text-slate-300 hover:text-white">
               Privacidad
