@@ -156,7 +156,7 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3">
-        <div className="relative h-72 bg-[#0b0e14] lg:col-span-2 lg:h-80">
+        <div className={routeMode ? 'relative h-80 bg-[#0b0e14] lg:col-span-2 lg:h-96' : 'relative h-72 bg-[#0b0e14] lg:col-span-2 lg:h-80'}>
           <iframe
             title={`Mapa de Google Maps: ${selected.label}`}
             src={embedUrl}
@@ -195,9 +195,16 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
             </p>
           </div>
 
-          <ul className="max-h-56 divide-y divide-white/5 overflow-y-auto">
-            {validPoints.map((point) => {
+          <ul className={routeMode ? 'max-h-72 divide-y divide-white/5 overflow-y-auto lg:max-h-80' : 'max-h-56 divide-y divide-white/5 overflow-y-auto'}>
+            {validPoints.map((point, index) => {
               const isSelected = !isRouteView && point.id === selected.id;
+              const isFirst = index === 0;
+              const isLast = index === validPoints.length - 1;
+              const badgeColor = isFirst
+                ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
+                : isLast
+                  ? 'border-rose-400/60 bg-[#cf1b1b]/25 text-rose-200'
+                  : 'border-sky-400/40 bg-sky-500/15 text-sky-300';
               return (
                 <li key={point.id}>
                   <button
@@ -206,20 +213,42 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
                       setSelectedId(point.id);
                       if (routeMode) setFocusPoint(true);
                     }}
-                    className={`flex w-full items-start justify-between gap-2 px-4 py-2.5 text-left transition ${
+                    className={`flex w-full items-center justify-between gap-2.5 px-4 py-2.5 text-left transition ${
                       isSelected
-                        ? 'bg-[#cf1b1b]/15 text-white'
-                        : 'text-neutral-300 hover:bg-white/5'
+                        ? 'bg-[#cf1b1b]/20 text-white'
+                        : 'text-neutral-300 hover:bg-white/[0.06]'
                     }`}
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold">{point.label}</p>
-                      {point.detail && (
-                        <p className="truncate text-[10px] text-neutral-500">{point.detail}</p>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {routeMode && (
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold ${badgeColor}`}
+                        >
+                          {index + 1}
+                        </span>
                       )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-xs font-semibold text-white">{point.label}</p>
+                          {routeMode && (isFirst || isLast) && (
+                            <span
+                              className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                                isFirst
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : 'bg-[#cf1b1b]/25 text-rose-200'
+                              }`}
+                            >
+                              {isFirst ? 'Origen' : 'Destino'}
+                            </span>
+                          )}
+                        </div>
+                        {point.detail && (
+                          <p className="truncate text-[10px] text-neutral-400">{point.detail}</p>
+                        )}
+                      </div>
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] text-neutral-400">
-                      {point.latitude.toFixed(3)}, {point.longitude.toFixed(3)}
+                    <span className="shrink-0 rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-neutral-300">
+                      {point.latitude.toFixed(4)}, {point.longitude.toFixed(4)}
                     </span>
                   </button>
                 </li>
