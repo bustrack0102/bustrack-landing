@@ -144,13 +144,13 @@ describe('BusTrack Admin — Estructura visual del panel', () => {
     expect(screen.getByText(/Sin respuesta para: Catálogo/i)).toBeInTheDocument();
   });
 
-  it('expone las 17 secciones en el menú de navegación', async () => {
+  it('expone las 16 secciones en el menú de navegación', async () => {
     renderAdmin();
 
     const nav = screen.getByRole('navigation', { name: /Secciones del panel/i });
     const links = within(nav).getAllByRole('link');
     expect(links).toHaveLength(adminSections.length);
-    expect(adminSections).toHaveLength(17);
+    expect(adminSections).toHaveLength(16);
 
     for (const section of adminSections) {
       expect(within(nav).getByText(section.label)).toBeInTheDocument();

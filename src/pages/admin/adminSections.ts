@@ -150,26 +150,6 @@ export const adminSections: AdminSection[] = [
     ],
   },
   {
-    key: 'paradas',
-    path: 'paradas',
-    label: 'Paradas',
-    icon: MapPin,
-    menuGroup: 'Catálogo',
-    description: 'Puntos de ascenso y descenso con su estado de validación (datos de ejemplo).',
-    kind: 'table',
-    stats: [
-      { label: 'Paradas totales', value: '96', hint: 'Dato ficticio' },
-      { label: 'Validadas', value: '88', hint: 'Dato ficticio' },
-      { label: 'Pendientes', value: '8', hint: 'Dato ficticio' },
-    ],
-    columns: ['Parada', 'Zona', 'Rutas', 'Estado'],
-    rows: [
-      ['Parada Demo Central', 'Tula (demo)', '6', 'Validada'],
-      ['Parada Demo Campus', 'UTTT (demo)', '4', 'Validada'],
-      ['Parada Demo Industrial', 'Tepeji (demo)', '3', 'Pendiente'],
-    ],
-  },
-  {
     key: 'destinos',
     path: 'destinos',
     label: 'Destinos',

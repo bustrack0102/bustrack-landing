@@ -25,6 +25,7 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
   const leafletContainerRef = useRef<HTMLDivElement | null>(null);
   const leafletMapRef = useRef<L.Map | null>(null);
   const markerMapRef = useRef<Map<string, L.CircleMarker>>(new Map());
+  const listItemRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const boundsRef = useRef<L.LatLngBounds | null>(null);
 
   const validPoints = useMemo(
@@ -135,6 +136,34 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
 
   useEffect(() => {
     if (!routeMode || !leafletMapRef.current) return;
+
+    validPoints.forEach((point, index) => {
+      const marker = markerMapRef.current.get(point.id);
+      if (!marker) return;
+      const isFirst = index === 0;
+      const isLast = index === validPoints.length - 1;
+      const isSelected = focusPoint && selected?.id === point.id;
+
+      if (isSelected) {
+        marker.setStyle({
+          radius: 11,
+          color: '#111827',
+          weight: 3,
+          fillColor: '#facc15',
+          fillOpacity: 1,
+        });
+        marker.bringToFront();
+      } else {
+        marker.setStyle({
+          radius: isFirst || isLast ? 8 : 6,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: isFirst ? '#10b981' : isLast ? '#cf1b1b' : '#38bdf8',
+          fillOpacity: 0.95,
+        });
+      }
+    });
+
     if (!focusPoint && boundsRef.current) {
       leafletMapRef.current.fitBounds(boundsRef.current, { padding: [28, 28] });
       return;
@@ -142,8 +171,12 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
     if (focusPoint && selected) {
       leafletMapRef.current.setView([selected.latitude, selected.longitude], 16, { animate: true });
       markerMapRef.current.get(selected.id)?.openPopup();
+      const btn = listItemRefs.current.get(selected.id);
+      if (btn && typeof btn.scrollIntoView === 'function') {
+        btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
     }
-  }, [routeMode, focusPoint, selected]);
+  }, [routeMode, focusPoint, selected, validPoints]);
 
   if (validPoints.length === 0 || !selected) {
     return (
@@ -311,6 +344,10 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
               return (
                 <li key={point.id}>
                   <button
+                    ref={(el) => {
+                      if (el) listItemRefs.current.set(point.id, el);
+                      else listItemRefs.current.delete(point.id);
+                    }}
                     type="button"
                     onClick={() => {
                       setSelectedId(point.id);
@@ -318,7 +355,7 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
                     }}
                     className={`flex w-full items-center justify-between gap-2.5 px-4 py-2.5 text-left transition ${
                       isSelected
-                        ? 'bg-[#cf1b1b]/20 text-white'
+                        ? 'border-l-4 border-amber-400 bg-[#cf1b1b]/25 text-white'
                         : 'text-neutral-300 hover:bg-white/[0.06]'
                     }`}
                   >
@@ -332,7 +369,15 @@ export const CoordinateMap: React.FC<CoordinateMapProps> = ({
                       )}
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="truncate text-xs font-semibold text-white">{point.label}</p>
+                          <p
+                            className={`truncate text-xs font-semibold ${
+                              isSelected
+                                ? 'text-amber-300 underline decoration-amber-400 underline-offset-4'
+                                : 'text-white'
+                            }`}
+                          >
+                            {point.label}
+                          </p>
                           {routeMode && (isFirst || isLast) && (
                             <span
                               className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
