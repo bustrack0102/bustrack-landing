@@ -125,6 +125,10 @@ export interface RutaUpsertInput {
   DiasOperacion?: string;
   DuracionEstimadaMin?: number;
   Activa?: boolean;
+  ParadaOrigenId?: string | null;
+  ParadaDestinoId?: string | null;
+  ParadasIds?: string[] | null;
+  Coordenadas?: number[][] | null;
 }
 
 // ---------------------------------------------------------------------------

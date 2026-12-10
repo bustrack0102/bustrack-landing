@@ -387,8 +387,19 @@ export const rutasResource: ResourceConfig<RutaCatalogoItem> = {
     { name: 'medioTransporteId', label: 'Medio (ID numérico)', type: 'number', required: true },
     { name: 'tarifaBaseMxn', label: 'Tarifa base (MXN)', type: 'number', step: '0.01', defaultValue: '0' },
     { name: 'descripcion', label: 'Descripción', type: 'textarea' },
-    { name: 'paradaOrigen', label: 'Parada origen', type: 'text' },
-    { name: 'paradaDestino', label: 'Parada destino', type: 'text' },
+    { name: 'paradaOrigen', label: 'Parada origen', type: 'text', required: true },
+    { name: 'origenLatitud', label: 'Latitud origen', type: 'number', step: 'any', required: true, placeholder: '20.0558' },
+    { name: 'origenLongitud', label: 'Longitud origen', type: 'number', step: 'any', required: true, placeholder: '-99.3422' },
+    { name: 'paradaDestino', label: 'Parada destino', type: 'text', required: true },
+    { name: 'destinoLatitud', label: 'Latitud destino', type: 'number', step: 'any', required: true, placeholder: '20.0890' },
+    { name: 'destinoLongitud', label: 'Longitud destino', type: 'number', step: 'any', required: true, placeholder: '-99.3605' },
+    {
+      name: 'paradasIntermedias',
+      label: 'Paradas intermedias (opcional)',
+      type: 'textarea',
+      placeholder: 'Nombre, Latitud, Longitud (una por línea)',
+      help: 'Ejemplo: Central Tula, 20.0521, -99.3440',
+    },
     { name: 'primerHorario', label: 'Primer horario', type: 'text', placeholder: '06:00' },
     { name: 'ultimoHorario', label: 'Último horario', type: 'text', placeholder: '22:00' },
     { name: 'frecuenciaMinutos', label: 'Frecuencia (min)', type: 'number', defaultValue: '15' },
@@ -404,7 +415,12 @@ export const rutasResource: ResourceConfig<RutaCatalogoItem> = {
     tarifaBaseMxn: '0',
     descripcion: '',
     paradaOrigen: '',
+    origenLatitud: '',
+    origenLongitud: '',
     paradaDestino: '',
+    destinoLatitud: '',
+    destinoLongitud: '',
+    paradasIntermedias: '',
     primerHorario: '',
     ultimoHorario: '',
     frecuenciaMinutos: '15',
@@ -429,10 +445,84 @@ export const rutasResource: ResourceConfig<RutaCatalogoItem> = {
     if (!numberInRange(values.duracionEstimadaMin, 1, 1440)) {
       errors.duracionEstimadaMin = 'La duración debe estar entre 1 y 1440 minutos.';
     }
+    if (!numberInRange(values.origenLatitud, -90, 90)) {
+      errors.origenLatitud = 'Latitud origen inválida (-90 a 90).';
+    }
+    if (!numberInRange(values.origenLongitud, -180, 180)) {
+      errors.origenLongitud = 'Longitud origen inválida (-180 a 180).';
+    }
+    if (!numberInRange(values.destinoLatitud, -90, 90)) {
+      errors.destinoLatitud = 'Latitud destino inválida (-90 a 90).';
+    }
+    if (!numberInRange(values.destinoLongitud, -180, 180)) {
+      errors.destinoLongitud = 'Longitud destino inválida (-180 a 180).';
+    }
+    const extraLines = (values.paradasIntermedias ?? '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    for (const line of extraLines) {
+      const parts = line.split(',').map((p) => p.trim());
+      if (
+        parts.length !== 3 ||
+        !parts[0] ||
+        !numberInRange(parts[1], -90, 90) ||
+        !numberInRange(parts[2], -180, 180)
+      ) {
+        errors.paradasIntermedias =
+          'Cada parada intermedia debe tener formato: Nombre, Latitud, Longitud.';
+        break;
+      }
+    }
     return errors;
   },
-  submitCreate: (token, values) =>
-    createRuta(token, {
+  submitCreate: async (token, values) => {
+    const stopsToCreate: Array<{ nombre: string; lat: number; lon: number; terminal: boolean }> = [
+      {
+        nombre: values.paradaOrigen.trim(),
+        lat: toNumber(values.origenLatitud),
+        lon: toNumber(values.origenLongitud),
+        terminal: true,
+      },
+    ];
+    const extraLines = (values.paradasIntermedias ?? '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    for (const line of extraLines) {
+      const [nombre, lat, lon] = line.split(',').map((p) => p.trim());
+      stopsToCreate.push({
+        nombre,
+        lat: toNumber(lat),
+        lon: toNumber(lon),
+        terminal: false,
+      });
+    }
+    stopsToCreate.push({
+      nombre: values.paradaDestino.trim(),
+      lat: toNumber(values.destinoLatitud),
+      lon: toNumber(values.destinoLongitud),
+      terminal: true,
+    });
+
+    const paradasIds: string[] = [];
+    const coordenadas: number[][] = [];
+    for (const stop of stopsToCreate) {
+      const created = (await createParada(token, {
+        Nombre: stop.nombre,
+        Municipio: 'Hidalgo',
+        Latitud: stop.lat,
+        Longitud: stop.lon,
+        EsTerminal: stop.terminal,
+        Techada: false,
+        Activo: true,
+      })) as { Id?: string; id?: string } | null;
+      const stopId = created?.Id ?? created?.id;
+      if (stopId) paradasIds.push(stopId);
+      coordenadas.push([stop.lat, stop.lon]);
+    }
+
+    return createRuta(token, {
       Codigo: values.codigo.trim(),
       Nombre: values.nombre.trim(),
       EmpresaId: values.empresaId.trim(),
@@ -441,13 +531,18 @@ export const rutasResource: ResourceConfig<RutaCatalogoItem> = {
       Descripcion: nullable(values.descripcion),
       ParadaOrigen: nullable(values.paradaOrigen),
       ParadaDestino: nullable(values.paradaDestino),
+      ParadaOrigenId: paradasIds[0] ?? null,
+      ParadaDestinoId: paradasIds[paradasIds.length - 1] ?? null,
+      ParadasIds: paradasIds.length > 0 ? paradasIds : null,
+      Coordenadas: coordenadas,
       PrimerHorario: nullable(values.primerHorario),
       UltimoHorario: nullable(values.ultimoHorario),
       FrecuenciaMinutos: toNumber(values.frecuenciaMinutos, 15),
       DiasOperacion: values.diasOperacion || 'Lun-Dom',
       DuracionEstimadaMin: toNumber(values.duracionEstimadaMin, 30),
       Activa: toBoolean(values.activa, true),
-    }),
+    });
+  },
   submitDelete: (token, item) => deleteRuta(token, item.Id),
   deleteSuccessMessage: (item) => `Ruta "${item.Codigo}" desactivada.`,
 };
