@@ -1,4 +1,4 @@
-﻿name: 07. Pruebas de Contrato y Esquema
+name: 07. Pruebas de Contrato y Esquema
 
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: 'npm'
